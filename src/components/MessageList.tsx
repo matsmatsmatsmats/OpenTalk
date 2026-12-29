@@ -10,6 +10,7 @@ import {
   Phone,
   PhoneIncoming,
   PhoneMissed,
+  PhoneOff,
   PhoneOutgoing,
   Play,
   Plus,
@@ -90,6 +91,7 @@ interface MessageListProps {
   isInThisChatCall?: boolean;
   isChatFrozen?: boolean;
   onJoinCall?: () => void;
+  onDeclineCall?: () => void;
   onMarkRead?: (readAt: number) => void;
   onRefreshKnownUsers?: () => void;
   onTagClick?: (username: string) => void;
@@ -617,6 +619,7 @@ export function MessageList({
   isInThisChatCall = false,
   isChatFrozen = false,
   onJoinCall,
+  onDeclineCall,
   onMarkRead,
   onRefreshKnownUsers,
   onTagClick,
@@ -1688,7 +1691,7 @@ export function MessageList({
                               onTouchEnd={cancelLongPress}
                               onTouchCancel={cancelLongPress}
                               onClickCapture={handleMessageClickCapture}
-                              className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 ${
+                              className={`flex flex-wrap items-center gap-3 rounded-2xl border px-3.5 py-2.5 ${
                                 isOwn
                                   ? 'bg-neutral-900 border-neutral-800 text-white'
                                   : 'bg-neutral-950 border-neutral-800 text-white'
@@ -1755,14 +1758,28 @@ export function MessageList({
                                 </div>
                               </div>
 
-                              {isOngoing && !isInThisChatCall && !isChatFrozen && onJoinCall && (
-                                <button
-                                  type="button"
-                                  onClick={onJoinCall}
-                                  className="ml-1 min-h-[32px] px-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold transition-colors shrink-0"
-                                >
-                                  Deelnemen
-                                </button>
+                              {isOngoing && !isInThisChatCall && !isChatFrozen && (onJoinCall || (!isOwn && onDeclineCall)) && (
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {!isOwn && onDeclineCall && (
+                                    <button
+                                      type="button"
+                                      onClick={onDeclineCall}
+                                      className="min-h-[32px] px-3 rounded-full bg-red-500/90 hover:bg-red-500 text-white text-xs font-semibold flex items-center gap-1 transition-colors shrink-0"
+                                    >
+                                      <PhoneOff className="w-3 h-3" />
+                                      <span>Weigeren</span>
+                                    </button>
+                                  )}
+                                  {onJoinCall && (
+                                    <button
+                                      type="button"
+                                      onClick={onJoinCall}
+                                      className="min-h-[32px] px-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold transition-colors shrink-0"
+                                    >
+                                      Deelnemen
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </div>
 

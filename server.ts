@@ -7531,7 +7531,8 @@ wss.on('connection', (rawWs, req) => {
         (chat.participantNames?.length ?? 0) <= 2;
       if (isOneOnOnePrivate && room.participants.size === 1) {
         const onlyConnId = Array.from(room.participants.keys())[0];
-        if (onlyConnId) {
+        const onlyParticipant = onlyConnId ? room.participants.get(onlyConnId) : undefined;
+        if (onlyConnId && onlyParticipant && onlyParticipant.senderName.trim().toLowerCase() !== myLower) {
           removeConnectionFromCalls(onlyConnId, 'declined');
         }
       }

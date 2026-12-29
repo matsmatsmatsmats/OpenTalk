@@ -101,6 +101,7 @@ export function useCallManager({
 }: UseCallManagerOptions) {
   const [activeCallChatId, setActiveCallChatId] = useState<string | null>(null);
   const [incomingCall, setIncomingCall] = useState<IncomingCallEvent | null>(null);
+  const [declinedCallKeys, setDeclinedCallKeys] = useState<Set<string>>(() => new Set());
   const [isAudioEnabled, setIsAudioEnabled] = useState<boolean>(true);
   const [isVideoEnabled, setIsVideoEnabled] = useState<boolean>(false);
   const [isScreenSharing, setIsScreenSharing] = useState<boolean>(false);
@@ -1721,13 +1722,35 @@ export function useCallManager({
     void startOrJoinCall(targetChatId);
   }, [incomingCall, onSelectChat, sendWsEvent, startOrJoinCall]);
 
+  const declineCall = useCallback(
+    (chatId: string) => {
+      if (!chatId) {
+        return;
+      }
+      const room = callsByChatIdRef.current[chatId];
+      if (room?.startedAt) {
+        const key = `${chatId}:${room.startedAt}`;
+        setDeclinedCallKeys((prev) => {
+          if (prev.has(key)) {
+            return prev;
+          }
+          const next = new Set(prev);
+          next.add(key);
+          return next;
+        });
+      }
+      sendWsEvent({type: 'call:decline', chatId});
+      setIncomingCall((prev) => (prev && prev.chatId === chatId ? null : prev));
+    },
+    [sendWsEvent],
+  );
+
   const declineIncomingCall = useCallback(() => {
     if (!incomingCall) {
       return;
     }
-    sendWsEvent({type: 'call:decline', chatId: incomingCall.chatId});
-    setIncomingCall(null);
-  }, [incomingCall, sendWsEvent]);
+    declineCall(incomingCall.chatId);
+  }, [declineCall, incomingCall]);
 
   useEffect(() => {
     return subscribeCallEvents({
@@ -1761,8 +1784,46 @@ export function useCallManager({
         });
       },
       onCallDeclined: ({chatId, declinedBy}) => {
+        const myNameLower = senderNameRef.current.trim().toLowerCase();
+        const declinedByLower = declinedBy.trim().toLowerCase();
+        const isSelfDecline = Boolean(myNameLower && declinedByLower === myNameLower);
+        if (isSelfDecline) {
+          setIncomingCall((prev) => (prev && prev.chatId === chatId ? null : prev));
+          const room = callsByChatIdRef.current[chatId];
+          if (room?.startedAt) {
+            const key = `${chatId}:${room.startedAt}`;
+            setDeclinedCallKeys((prev) => {
+              if (prev.has(key)) {
+                return prev;
+              }
+              const next = new Set(prev);
+              next.add(key);
+              return next;
+            });
+          }
+          return;
+        }
+        const targetChat = chatsRef.current.find((c) => c.id === chatId);
+        const isPublicChat = chatId === 'public' || targetChat?.type === 'public';
+        if (
+          isPublicChat &&
+          !isPublicChatNotificationsEnabled() &&
+          activeCallChatIdRef.current !== chatId
+        ) {
+          return;
+        }
+        if (activeCallChatIdRef.current !== chatId) {
+          return;
+        }
         setCallNotice(`${declinedBy} heeft het gesprek geweigerd.`);
-        if (activeCallChatIdRef.current === chatId) {
+        const isOneOnOnePrivate = Boolean(
+          targetChat &&
+            targetChat.type === 'private' &&
+            !targetChat.hasCustomName &&
+            (targetChat.participantNames?.length ?? 0) <= 2,
+        );
+        const room = callsByChatIdRef.current[chatId];
+        if (isOneOnOnePrivate && (!room || room.participants.length <= 1)) {
           leaveCall('declined', {preserveNoticeOrError: true});
         }
         if (declineTimerRef.current !== null) {
@@ -2055,6 +2116,8 @@ export function useCallManager({
     startOrJoinCall,
     acceptIncomingCall,
     declineIncomingCall,
+    declineCall,
+    declinedCallKeys,
     leaveCall,
     toggleAudio,
     toggleVideo,

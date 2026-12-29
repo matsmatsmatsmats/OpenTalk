@@ -1,4 +1,4 @@
-import {Bell, Phone, X} from 'lucide-react';
+import {Bell, Phone, PhoneOff, X} from 'lucide-react';
 import {AnimatePresence, MotionConfig, motion} from 'motion/react';
 import {type DragEvent, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {AiImageGeneratorModal} from './components/AiImageGeneratorModal.tsx';
@@ -195,6 +195,8 @@ export default function App() {
     startOrJoinCall,
     acceptIncomingCall,
     declineIncomingCall,
+    declineCall,
+    declinedCallKeys,
     leaveCall,
     toggleAudio,
     toggleVideo,
@@ -435,6 +437,17 @@ export default function App() {
   }, [activeCallChatId, chats, senderName]);
 
   const activeChatOngoingCall = callsByChatId[activeChatId];
+  const isActiveChatCallDeclined = Boolean(
+    activeChatOngoingCall?.startedAt &&
+      declinedCallKeys.has(`${activeChatId}:${activeChatOngoingCall.startedAt}`),
+  );
+  const isAlreadyInActiveChatCall = Boolean(
+    activeChatOngoingCall &&
+      senderName.trim() &&
+      activeChatOngoingCall.participants.some(
+        (p) => p.senderName.trim().toLowerCase() === senderName.trim().toLowerCase(),
+      ),
+  );
   useEffect(() => {
     setIsOngoingCallBubbleVisible(false);
   }, [activeChatId]);
@@ -864,7 +877,8 @@ export default function App() {
             {activeChatOngoingCall &&
               activeCallChatId !== activeChatId &&
               !activeDmFreezeInfo?.isFrozen &&
-              !isOngoingCallBubbleVisible && (
+              !isOngoingCallBubbleVisible &&
+              !isActiveChatCallDeclined && (
               <motion.div
                 key={`call-banner-${activeChatId}`}
                 initial={{opacity: 0, height: 0, y: -6}}
@@ -873,7 +887,7 @@ export default function App() {
                 transition={TRANSITION_BANNER_DROP}
                 className="flex-none px-4 sm:px-8 lg:px-12 pb-2 overflow-hidden"
               >
-                <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 rounded-2xl bg-neutral-900 border border-neutral-800 px-4 py-2.5">
+                <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-neutral-900 border border-neutral-800 px-4 py-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-7 h-7 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
                       <Phone className="w-3.5 h-3.5" />
@@ -883,13 +897,25 @@ export default function App() {
                       {activeChatOngoingCall.participants.length === 1 ? 'deelnemer' : 'deelnemers'}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void startOrJoinCall(activeChatId)}
-                    className="min-h-[34px] px-4 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold transition-colors shrink-0"
-                  >
-                    Deelnemen
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {!isAlreadyInActiveChatCall && (
+                      <button
+                        type="button"
+                        onClick={() => declineCall(activeChatId)}
+                        className="min-h-[34px] px-3.5 rounded-full bg-red-500/90 hover:bg-red-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
+                      >
+                        <PhoneOff className="w-3.5 h-3.5" />
+                        <span>Weigeren</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void startOrJoinCall(activeChatId)}
+                      className="min-h-[34px] px-4 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold transition-colors shrink-0"
+                    >
+                      Deelnemen
+                    </button>
+                  </div>
                 </div>
               </motion.div>
             )}
@@ -926,6 +952,11 @@ export default function App() {
                   activeDmFreezeInfo?.isFrozen
                     ? undefined
                     : () => void startOrJoinCall(activeChatId)
+                }
+                onDeclineCall={
+                  activeDmFreezeInfo?.isFrozen || isAlreadyInActiveChatCall || isActiveChatCallDeclined
+                    ? undefined
+                    : () => declineCall(activeChatId)
                 }
                 onMarkRead={(readAt) => markChatAsRead(activeChatId, readAt)}
                 onRefreshKnownUsers={() => void refreshKnownUsers()}
