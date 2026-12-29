@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "ChatBackup": {
+      "title": "ChatBackup",
+      "description": "A user's backed-up conversation metadata persisted in Firestore across app updates.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this backup entry.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique conversation ID matching the server chat ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the conversation.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "description": "Conversation visibility type.",
+          "enum": ["public", "private"]
+        },
+        "hasCustomName": {
+          "type": "boolean",
+          "description": "Whether the conversation has a user-defined custom name."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Optional avatar URL for group conversations.",
+          "maxLength": 512
+        },
+        "participants": {
+          "type": "array",
+          "description": "Lowercase usernames participating in the conversation (bounded max 250)."
+        },
+        "participantNames": {
+          "type": "array",
+          "description": "Display usernames participating in the conversation (bounded max 250)."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Unix epoch milliseconds when the conversation was created."
+        },
+        "lastMessageAt": {
+          "type": "number",
+          "description": "Unix epoch milliseconds of the latest message."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest backup sync."
+        }
+      },
+      "required": ["ownerUid", "id", "name", "type", "createdAt", "updatedAt"]
+    },
+    "MessageBackup": {
+      "title": "MessageBackup",
+      "description": "A single backed-up chat message belonging to a backed-up conversation.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this backup entry.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique message ID matching the server message ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Client-generated deduplication ID.",
+          "maxLength": 128
+        },
+        "chatId": {
+          "type": "string",
+          "description": "Parent conversation ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "description": "Server sender ID of the author.",
+          "maxLength": 128
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the message author.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "text": {
+          "type": "string",
+          "description": "AES-256-GCM encrypted message content (or legacy plain text up to 4000 chars).",
+          "maxLength": 24000
+        },
+        "attachments": {
+          "type": "array",
+          "description": "Bounded list of attachment metadata references (max 10, no base64 blobs)."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Unix epoch milliseconds when the message was created."
+        },
+        "editedAt": {
+          "type": "number",
+          "description": "Unix epoch milliseconds when the message was last edited."
+        },
+        "deletedKind": {
+          "type": "string",
+          "description": "Tombstone kind if the message was deleted.",
+          "enum": ["text", "image", "video", "audio", "file"]
+        },
+        "deletedBy": {
+          "type": "string",
+          "description": "Username who deleted the message.",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest backup sync."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "id",
+        "chatId",
+        "senderId",
+        "senderName",
+        "text",
+        "attachments",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/chats/{chatId}": {
+      "schema": {
+        "$ref": "#/entities/ChatBackup"
+      },
+      "description": "Private per-user backup of conversation metadata."
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/MessageBackup"
+      },
+      "description": "Private per-user backup of chat messages for each backed-up conversation."
+    }
+  }
+}

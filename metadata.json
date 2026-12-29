@@ -1,0 +1,8 @@
+{
+  "name": "GREETUP new",
+  "description": "Openbare zwart-witte groepschat voor iedereen. Stuur direct berichten, foto\u0027s en video\u0027s zonder inloggen.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

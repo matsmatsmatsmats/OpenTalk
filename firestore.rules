@@ -1,0 +1,202 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 64));
+    }
+
+    function isValidAttachmentItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'url', 'kind', 'mimeType', 'fileName', 'size'])
+        && item.keys().hasOnly(['id', 'url', 'kind', 'mimeType', 'fileName', 'size', 'isSticker'])
+        && item.id is string && item.id.size() > 0 && item.id.size() <= 128
+        && item.url is string && item.url.size() > 0 && item.url.size() <= 512
+        && item.kind is string && item.kind.size() > 0 && item.kind.size() <= 32
+        && item.mimeType is string && item.mimeType.size() <= 128
+        && item.fileName is string && item.fileName.size() <= 256
+        && item.size is number && item.size >= 0
+        && (!('isSticker' in item) || item.isSticker is bool);
+    }
+
+    function isValidAttachmentArray(arr) {
+      return arr is list
+        && arr.size() <= 10
+        && (arr.size() == 0 || isValidAttachmentItem(arr[0]));
+    }
+
+    function isValidChatBackup(data, userId, chatId) {
+      return data.keys().hasAll(['ownerUid', 'id', 'name', 'type', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'id',
+          'name',
+          'type',
+          'hasCustomName',
+          'avatarUrl',
+          'participants',
+          'participantNames',
+          'createdAt',
+          'lastMessageAt',
+          'updatedAt'
+        ])
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.ownerUid)
+        && data.id == chatId
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.type in ['public', 'private']
+        && (!('hasCustomName' in data) || data.hasCustomName is bool)
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 512))
+        && (!('participants' in data) || isValidStringArray(data.participants, 250))
+        && (!('participantNames' in data) || isValidStringArray(data.participantNames, 250))
+        && data.createdAt is number && data.createdAt >= 0
+        && (!('lastMessageAt' in data) || (data.lastMessageAt is number && data.lastMessageAt >= 0))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessageBackup(data, userId, chatId, messageId) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'id',
+          'chatId',
+          'senderId',
+          'senderName',
+          'text',
+          'attachments',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'id',
+          'clientId',
+          'chatId',
+          'senderId',
+          'senderName',
+          'text',
+          'attachments',
+          'createdAt',
+          'editedAt',
+          'deletedKind',
+          'deletedBy',
+          'updatedAt'
+        ])
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.ownerUid)
+        && data.id == messageId
+        && isValidId(data.id)
+        && data.chatId == chatId
+        && isValidId(data.chatId)
+        && (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 128))
+        && data.senderId is string && data.senderId.size() <= 128
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 64
+        && data.text is string && data.text.size() <= 24000
+        && isValidAttachmentArray(data.attachments)
+        && data.createdAt is number && data.createdAt >= 0
+        && (!('editedAt' in data) || (data.editedAt is number && data.editedAt >= 0))
+        && (!('deletedKind' in data) || data.deletedKind in ['text', 'image', 'video', 'audio', 'file'])
+        && (!('deletedBy' in data) || (data.deletedBy is string && data.deletedBy.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/chats/{chatId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(chatId);
+      allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(chatId)
+        && isValidChatBackup(incoming(), userId, chatId)
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(chatId)
+        && isValidChatBackup(incoming(), userId, chatId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'hasCustomName',
+          'avatarUrl',
+          'participants',
+          'participantNames',
+          'lastMessageAt',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(chatId);
+
+      match /messages/{messageId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(chatId)
+          && isValidId(messageId);
+        allow list: if isOwner(userId)
+          && existing().ownerUid == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId)/chats/$(chatId));
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(chatId)
+          && isValidId(messageId)
+          && isValidMessageBackup(incoming(), userId, chatId, messageId)
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/chats/$(chatId));
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(chatId)
+          && isValidId(messageId)
+          && isValidMessageBackup(incoming(), userId, chatId, messageId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().id == existing().id
+          && incoming().chatId == existing().chatId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'text',
+            'attachments',
+            'editedAt',
+            'deletedKind',
+            'deletedBy',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(chatId)
+          && isValidId(messageId);
+      }
+    }
+  }
+}
