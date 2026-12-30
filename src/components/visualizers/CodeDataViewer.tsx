@@ -1,6 +1,7 @@
 import {Check, ChevronDown, ChevronRight, Copy, FileCode, Map as MapIcon, Search, WrapText} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {getFileExtension} from '../../utils/fileTypes.ts';
+import {useLanguage} from '../../i18n/index.tsx';
 
 interface CodeDataViewerProps {
   url: string;
@@ -145,6 +146,7 @@ function GeoJsonMapPreview({data}: {data: unknown}) {
 }
 
 function JsonTreeNode({name, value, depth = 0}: {name?: string; value: unknown; depth?: number}) {
+  const {t} = useLanguage();
   const [expanded, setExpanded] = useState(depth < 2);
   const isObject = value !== null && typeof value === 'object';
   const isArray = Array.isArray(value);
@@ -196,7 +198,7 @@ function JsonTreeNode({name, value, depth = 0}: {name?: string; value: unknown; 
           ))}
           {entries.length > 300 && (
             <div className="pl-4 py-1 text-[11px] text-neutral-500">
-              ... +{entries.length - 300} meer items
+              ... +{entries.length - 300} {t('meer items', 'more items')}
             </div>
           )}
         </div>
@@ -206,6 +208,7 @@ function JsonTreeNode({name, value, depth = 0}: {name?: string; value: unknown; 
 }
 
 export function CodeDataViewer({url, fileName}: CodeDataViewerProps) {
+  const {t} = useLanguage();
   const ext = getFileExtension(fileName || url);
   const [content, setContent] = useState('');
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -288,7 +291,7 @@ export function CodeDataViewer({url, fileName}: CodeDataViewerProps) {
           <span className="text-xs font-medium text-neutral-200 truncate">{fileName}</span>
           {status === 'ready' && (
             <span className="text-[11px] text-neutral-500 tabular-nums shrink-0">
-              {lines.length} regels
+              {t(`${lines.length} regels`, `${lines.length} lines`)}
             </span>
           )}
         </div>
@@ -303,7 +306,7 @@ export function CodeDataViewer({url, fileName}: CodeDataViewerProps) {
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" />
-              <span>Kaart</span>
+              <span>{t('Kaart', 'Map')}</span>
             </button>
           )}
           {parsedJson !== null && (
@@ -314,7 +317,7 @@ export function CodeDataViewer({url, fileName}: CodeDataViewerProps) {
                 tab === 'tree' ? 'bg-white text-black font-medium' : 'text-neutral-400 hover:text-white'
               }`}
             >
-              Boomstructuur
+              {t('Boomstructuur', 'Tree view')}
             </button>
           )}
           {parsedJson !== null && (
@@ -325,7 +328,7 @@ export function CodeDataViewer({url, fileName}: CodeDataViewerProps) {
                 tab === 'code' ? 'bg-white text-black font-medium' : 'text-neutral-400 hover:text-white'
               }`}
             >
-              Broncode
+              {t('Broncode', 'Source')}
             </button>
           )}
 
@@ -337,14 +340,14 @@ export function CodeDataViewer({url, fileName}: CodeDataViewerProps) {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Zoeken..."
+                  placeholder={t('Zoeken...', 'Search...')}
                   className="w-36 bg-neutral-900 border border-neutral-800 rounded-lg pl-7 pr-2 py-1 text-xs text-white placeholder-neutral-500 outline-none"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => setWrap((w) => !w)}
-                title="Regelomloop"
+                title={t('Regelomloop', 'Word wrap')}
                 className={`p-1.5 rounded-lg transition-colors ${
                   wrap ? 'bg-white text-black' : 'bg-neutral-900 text-neutral-400 hover:text-white'
                 }`}
@@ -360,7 +363,7 @@ export function CodeDataViewer({url, fileName}: CodeDataViewerProps) {
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-xs text-neutral-200 transition-colors"
           >
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Gekopieerd' : 'Kopieer'}</span>
+            <span>{copied ? t('Gekopieerd', 'Copied') : t('Kopieer', 'Copy')}</span>
           </button>
         </div>
       </div>
@@ -368,11 +371,11 @@ export function CodeDataViewer({url, fileName}: CodeDataViewerProps) {
       <div className="flex-1 overflow-auto bg-neutral-950">
         {status === 'loading' ? (
           <div className="h-full flex items-center justify-center text-xs text-neutral-500">
-            Bestand laden...
+            {t('Bestand laden...', 'Loading file...')}
           </div>
         ) : status === 'error' ? (
           <div className="h-full flex items-center justify-center text-xs text-neutral-400">
-            Kon tekstbestand niet laden.
+            {t('Kon tekstbestand niet laden.', 'Could not load text file.')}
           </div>
         ) : tab === 'map' && parsedJson !== null ? (
           <GeoJsonMapPreview data={parsedJson} />

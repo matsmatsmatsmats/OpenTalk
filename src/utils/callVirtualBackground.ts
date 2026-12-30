@@ -2,6 +2,7 @@ import {
   createRealtimeSegmentationSession,
   type RealtimeSegmentationSession,
 } from './stickerSegmenter.ts';
+import {tr} from '../i18n/index.tsx';
 
 export type BuiltinVirtualBackgroundId = 'beach' | 'beach-sea' | 'forest' | 'living-room' | 'office';
 export type CustomVirtualBackgroundId = `custom:${string}`;
@@ -10,7 +11,9 @@ export type VirtualBackgroundId = 'none' | BuiltinVirtualBackgroundId | CustomVi
 export interface VirtualBackgroundOption {
   id: BuiltinVirtualBackgroundId;
   label: string;
+  labelEn: string;
   subtitle: string;
+  subtitleEn: string;
   type: 'video' | 'image';
   src: string;
 }
@@ -40,35 +43,45 @@ export const VIRTUAL_BACKGROUNDS: VirtualBackgroundOption[] = [
   {
     id: 'beach',
     label: 'Strand (zon)',
+    labelEn: 'Beach (sunset)',
     subtitle: 'Zonsondergang · warme zonnegloed',
+    subtitleEn: 'Sunset · warm sunlight glow',
     type: 'video',
     src: BEACH_BACKGROUND_SRC,
   },
   {
     id: 'beach-sea',
     label: 'Strand (zee)',
+    labelEn: 'Beach (ocean)',
     subtitle: 'Tropisch eiland · zonnig & warm',
+    subtitleEn: 'Tropical island · sunny & warm',
     type: 'video',
     src: BEACH_SEA_BACKGROUND_SRC,
   },
   {
     id: 'forest',
     label: 'Bos',
+    labelEn: 'Forest',
     subtitle: 'Natuur · groene bosbelichting',
+    subtitleEn: 'Nature · green forest lighting',
     type: 'image',
     src: FOREST_BACKGROUND_SRC,
   },
   {
     id: 'living-room',
     label: 'Woonkamer',
+    labelEn: 'Living room',
     subtitle: 'Interieur · warm huiselijk licht',
+    subtitleEn: 'Interior · warm cozy lighting',
     type: 'image',
     src: LIVING_ROOM_BACKGROUND_SRC,
   },
   {
     id: 'office',
     label: 'Kantoor',
+    labelEn: 'Office',
     subtitle: 'Modern kantoor · helder daglicht',
+    subtitleEn: 'Modern office · bright daylight',
     type: 'image',
     src: OFFICE_BACKGROUND_SRC,
   },
@@ -132,14 +145,15 @@ export async function encodeCustomBackgroundFile(file: File): Promise<string> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Kon de gekozen afbeelding niet openen.'));
+      el.onerror = () =>
+        reject(new Error(tr('Kon de gekozen afbeelding niet openen.', 'Could not open the selected image.')));
       el.src = objectUrl;
     });
 
     const srcW = img.naturalWidth || img.width;
     const srcH = img.naturalHeight || img.height;
     if (srcW <= 0 || srcH <= 0) {
-      throw new Error('Ongeldige afbeeldingsafmetingen.');
+      throw new Error(tr('Ongeldige afbeeldingsafmetingen.', 'Invalid image dimensions.'));
     }
 
     const scale = Math.min(1, MAX_CUSTOM_IMAGE_DIMENSION / Math.max(srcW, srcH));
@@ -151,13 +165,17 @@ export async function encodeCustomBackgroundFile(file: File): Promise<string> {
     canvas.height = targetH;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      throw new Error('Canvas 2D context wordt niet ondersteund.');
+      throw new Error(
+        tr('Canvas 2D context wordt niet ondersteund.', 'Canvas 2D context is not supported.'),
+      );
     }
     ctx.drawImage(img, 0, 0, targetW, targetH);
 
     const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.9);
     if (!jpegDataUrl.startsWith('data:image/')) {
-      throw new Error('Kon afbeelding niet opslaan als achtergrond.');
+      throw new Error(
+        tr('Kon afbeelding niet opslaan als achtergrond.', 'Could not save image as a background.'),
+      );
     }
     return jpegDataUrl;
   } finally {
@@ -329,7 +347,9 @@ export async function createVirtualBackgroundProcessor(
   outputCanvas.height = initialH;
   const outputCtx = outputCanvas.getContext('2d');
   if (!outputCtx) {
-    throw new Error('Canvas 2D context wordt niet ondersteund.');
+    throw new Error(
+      tr('Canvas 2D context wordt niet ondersteund.', 'Canvas 2D context is not supported.'),
+    );
   }
 
   const bgFrameCanvas = document.createElement('canvas');
@@ -337,7 +357,9 @@ export async function createVirtualBackgroundProcessor(
   bgFrameCanvas.height = initialH;
   const bgFrameCtx = bgFrameCanvas.getContext('2d');
   if (!bgFrameCtx) {
-    throw new Error('Canvas 2D context wordt niet ondersteund.');
+    throw new Error(
+      tr('Canvas 2D context wordt niet ondersteund.', 'Canvas 2D context is not supported.'),
+    );
   }
   let hasDrawnBgFrame = false;
 
@@ -346,7 +368,9 @@ export async function createVirtualBackgroundProcessor(
   fgCanvas.height = initialH;
   const fgCtx = fgCanvas.getContext('2d');
   if (!fgCtx) {
-    throw new Error('Canvas 2D context wordt niet ondersteund.');
+    throw new Error(
+      tr('Canvas 2D context wordt niet ondersteund.', 'Canvas 2D context is not supported.'),
+    );
   }
 
   const maskCanvas = document.createElement('canvas');
@@ -354,7 +378,9 @@ export async function createVirtualBackgroundProcessor(
   maskCanvas.height = 256;
   const maskCtx = maskCanvas.getContext('2d');
   if (!maskCtx) {
-    throw new Error('Canvas 2D context wordt niet ondersteund.');
+    throw new Error(
+      tr('Canvas 2D context wordt niet ondersteund.', 'Canvas 2D context is not supported.'),
+    );
   }
   let maskImageData = maskCtx.createImageData(256, 256);
 
@@ -766,7 +792,9 @@ export async function createVirtualBackgroundProcessor(
     cleanupVideoElement(beachPlayers[1]);
     webcamVideo.srcObject = null;
     session.dispose();
-    throw new Error('Kon virtuele camerastream niet aanmaken.');
+    throw new Error(
+      tr('Kon virtuele camerastream niet aanmaken.', 'Could not create the virtual camera stream.'),
+    );
   }
 
   return {

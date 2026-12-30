@@ -1,6 +1,7 @@
 import {ChevronLeft, ChevronRight, Download, Sticker, Trash2, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {useLanguage} from '../i18n/index.tsx';
 import type {FlightRect, MediaAttachment} from '../types.ts';
 import {optimizeMediaUrl, useDataSaver} from '../utils/dataSaver.ts';
 import {
@@ -185,6 +186,7 @@ export function Lightbox({
   onClose,
   onOpenSticker,
 }: LightboxProps) {
+  const {t} = useLanguage();
   const [dataSaverEnabled] = useDataSaver();
   const effectiveItems = useMemo(
     () =>
@@ -298,7 +300,7 @@ export function Lightbox({
           key="lightbox-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label={`${getCategoryLabel(media.kind)} bekijken`}
+          aria-label={t(`${getCategoryLabel(media.kind)} bekijken`, `View ${getCategoryLabel(media.kind)}`)}
           onClick={onClose}
           initial={{backgroundColor: 'rgba(0, 0, 0, 0)'}}
           animate={{backgroundColor: 'rgba(0, 0, 0, 0.94)'}}
@@ -331,8 +333,8 @@ export function Lightbox({
                 <button
                   type="button"
                   onClick={() => onOpenSticker(media)}
-                  aria-label="Sticker maken"
-                  title="Sticker maken"
+                  aria-label={t('Sticker maken', 'Create sticker')}
+                  title={t('Sticker maken', 'Create sticker')}
                   className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-neutral-900 text-white hover:bg-neutral-800 transition-colors duration-150"
                 >
                   <Sticker className="w-5 h-5" />
@@ -342,8 +344,8 @@ export function Lightbox({
                 <button
                   type="button"
                   onClick={() => onDeleteAttachment(safeIndex)}
-                  aria-label="Permanent verwijderen"
-                  title="Permanent verwijderen"
+                  aria-label={t('Permanent verwijderen', 'Delete permanently')}
+                  title={t('Permanent verwijderen', 'Delete permanently')}
                   className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-neutral-900 text-neutral-200 hover:bg-red-500/20 hover:text-red-300 transition-colors duration-150"
                 >
                   <Trash2 className="w-5 h-5" />
@@ -352,8 +354,8 @@ export function Lightbox({
               <a
                 href={media.url}
                 download={media.fileName}
-                aria-label="Download"
-                title="Download"
+                aria-label={t('Download', 'Download')}
+                title={t('Download', 'Download')}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-neutral-900 text-white hover:bg-neutral-800 transition-colors duration-150"
               >
                 <Download className="w-5 h-5" />
@@ -361,7 +363,7 @@ export function Lightbox({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Sluiten"
+                aria-label={t('Sluiten', 'Close')}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-white text-black hover:bg-neutral-200 transition-colors duration-150"
               >
                 <X className="w-5 h-5" />
@@ -405,7 +407,7 @@ export function Lightbox({
                   e.stopPropagation();
                   stepIndex(-1);
                 }}
-                aria-label="Vorige"
+                aria-label={t('Vorige', 'Previous')}
                 className="absolute left-3 sm:left-6 z-20 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-neutral-900/90 text-white hover:bg-neutral-800 transition-colors duration-150"
               >
                 <ChevronLeft className="w-5 h-5" />
@@ -470,7 +472,7 @@ export function Lightbox({
                   e.stopPropagation();
                   stepIndex(1);
                 }}
-                aria-label="Volgende"
+                aria-label={t('Volgende', 'Next')}
                 className="absolute right-3 sm:right-6 z-20 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-neutral-900/90 text-white hover:bg-neutral-800 transition-colors duration-150"
               >
                 <ChevronRight className="w-5 h-5" />

@@ -20,12 +20,11 @@ import {
   useRef,
   useState,
 } from 'react';
+import {tr, useLanguage} from '../i18n/index.tsx';
 import {
   TRANSITION_BACKDROP,
   TRANSITION_MICRO_CONTROL,
-  TRANSITION_STEP_SWITCH,
   TRANSITION_STUDIO_APERTURE,
-  TRANSITION_VIEW_CROSSFADE,
 } from '../utils/motionPresets.ts';
 import {
   canvasToStickerFile,
@@ -76,6 +75,7 @@ export function StickerMakerModal({
   onSaveSticker,
   onSaveAndSendSticker,
 }: StickerMakerModalProps) {
+  const {t} = useLanguage();
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [prepared, setPrepared] = useState<PreparedStickerSource | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -143,7 +143,7 @@ export function StickerMakerModal({
 
   const selectImageFile = useCallback((file: File) => {
     if (!isAcceptedImageFile(file)) {
-      setError('Kies een geldige afbeelding (JPG, PNG, WEBP of GIF).');
+      setError(tr('Kies een geldige afbeelding (JPG, PNG, WEBP of GIF).', 'Choose a valid image (JPG, PNG, WEBP, or GIF).'));
       return;
     }
     setError(null);
@@ -186,7 +186,7 @@ export function StickerMakerModal({
                 setError(
                   err instanceof Error
                     ? err.message
-                    : 'Kon afbeelding niet voorbereiden als sticker.',
+                    : tr('Kon afbeelding niet voorbereiden als sticker.', 'Could not prepare image as a sticker.'),
                 );
               }
             })
@@ -270,12 +270,12 @@ export function StickerMakerModal({
         ? await onSaveAndSendSticker(file)
         : await onSaveSticker(file);
       if (!res.ok) {
-        setError(res.error || 'Sticker opslaan mislukt.');
+        setError(res.error || tr('Sticker opslaan mislukt.', 'Failed to save sticker.'));
         return;
       }
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sticker opslaan mislukt.');
+      setError(err instanceof Error ? err.message : tr('Sticker opslaan mislukt.', 'Failed to save sticker.'));
     } finally {
       setIsSaving(false);
     }
@@ -312,7 +312,7 @@ export function StickerMakerModal({
           key="sticker-maker-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Sticker maken"
+          aria-label={t('Sticker maken', 'Create sticker')}
           initial={{opacity: 0}}
           animate={{opacity: 1}}
           exit={{opacity: 0}}
@@ -375,20 +375,20 @@ export function StickerMakerModal({
                       setIsProcessing(false);
                     }}
                     disabled={isSaving}
-                    title="Andere foto kiezen"
-                    aria-label="Terug naar fotokeuze"
+                    title={t('Andere foto kiezen', 'Choose another photo')}
+                    aria-label={t('Terug naar fotokeuze', 'Back to photo picker')}
                     className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white flex items-center justify-center transition-colors disabled:opacity-50 shrink-0"
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                 )}
-                <h2 className="text-lg font-bold tracking-tight text-white truncate">Sticker maken</h2>
+                <h2 className="text-lg font-bold tracking-tight text-white truncate">{t('Sticker maken', 'Create sticker')}</h2>
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isSaving}
-                aria-label="Sluiten"
+                aria-label={t('Sluiten', 'Close')}
                 className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white flex items-center justify-center transition-colors disabled:opacity-50 shrink-0"
               >
                 <X className="w-5 h-5 sm:w-4 sm:h-4" />
@@ -425,10 +425,10 @@ export function StickerMakerModal({
                     </div>
                     <div className="space-y-1">
                       <span className="block text-sm font-semibold">
-                        Kies of sleep een afbeelding hierheen
+                        {t('Kies of sleep een afbeelding hierheen', 'Choose or drag an image here')}
                       </span>
                       <span className="block text-xs text-neutral-400">
-                        Je kunt ook plakken met Ctrl+V
+                        {t('Je kunt ook plakken met Ctrl+V', 'You can also paste with Ctrl+V')}
                       </span>
                     </div>
                   </button>
@@ -440,7 +440,7 @@ export function StickerMakerModal({
                       className="w-full min-h-[50px] sm:min-h-[46px] rounded-2xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-white text-sm font-medium transition-colors flex items-center justify-center gap-2.5"
                     >
                       <Camera className="w-4 h-4" />
-                      <span>Foto maken met camera</span>
+                      <span>{t('Foto maken met camera', 'Take photo with camera')}</span>
                     </button>
                   )}
 
@@ -451,7 +451,7 @@ export function StickerMakerModal({
                       className="w-full min-h-[50px] sm:min-h-[46px] rounded-2xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-white text-sm font-medium transition-colors flex items-center justify-center gap-2.5"
                     >
                       <Sparkles className="w-4 h-4 text-white" />
-                      <span>Foto genereren met AI</span>
+                      <span>{t('Foto genereren met AI', 'Generate image with AI')}</span>
                     </button>
                   )}
                 </div>
@@ -472,7 +472,7 @@ export function StickerMakerModal({
                       >
                         <Loader2 className="w-7 h-7 text-white animate-spin" />
                         <span className="text-xs font-medium text-white">
-                          Achtergrond verwijderen...
+                          {t('Achtergrond verwijderen...', 'Removing background...')}
                         </span>
                       </div>
                     ) : prepared ? (
@@ -494,12 +494,12 @@ export function StickerMakerModal({
                           setPrepared(null);
                         }}
                         disabled={isProcessing || isSaving}
-                        title="Terug naar fotokeuze"
-                        aria-label="Terug naar fotokeuze"
+                        title={t('Terug naar fotokeuze', 'Back to photo picker')}
+                        aria-label={t('Terug naar fotokeuze', 'Back to photo picker')}
                         className="h-10 px-3 sm:h-8 sm:px-2.5 rounded-full bg-black/75 hover:bg-black border border-neutral-800 text-neutral-200 hover:text-white text-xs sm:text-[11px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-40"
                       >
                         <ArrowLeft className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
-                        <span>Terug</span>
+                        <span>{t('Terug', 'Back')}</span>
                       </button>
                     </div>
 
@@ -510,8 +510,8 @@ export function StickerMakerModal({
                           type="button"
                           onClick={onRequestAiGenerate}
                           disabled={isProcessing || isSaving}
-                          title="Nieuwe foto genereren met AI"
-                          aria-label="Nieuwe foto genereren met AI"
+                          title={t('Nieuwe foto genereren met AI', 'Generate new image with AI')}
+                          aria-label={t('Nieuwe foto genereren met AI', 'Generate new image with AI')}
                           className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-black/75 hover:bg-black border border-neutral-800 text-white flex items-center justify-center transition-colors disabled:opacity-40"
                         >
                           <Sparkles className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-white" />
@@ -522,8 +522,8 @@ export function StickerMakerModal({
                           type="button"
                           onClick={onRequestCameraCapture}
                           disabled={isProcessing || isSaving}
-                          title="Nieuwe foto met camera"
-                          aria-label="Nieuwe foto met camera"
+                          title={t('Nieuwe foto met camera', 'New photo with camera')}
+                          aria-label={t('Nieuwe foto met camera', 'New photo with camera')}
                           className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-black/75 hover:bg-black border border-neutral-800 text-neutral-200 hover:text-white flex items-center justify-center transition-colors disabled:opacity-40"
                         >
                           <Camera className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -533,12 +533,12 @@ export function StickerMakerModal({
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={isProcessing || isSaving}
-                        title="Andere afbeelding kiezen"
-                        aria-label="Andere afbeelding kiezen"
+                        title={t('Andere afbeelding kiezen', 'Choose another image')}
+                        aria-label={t('Andere afbeelding kiezen', 'Choose another image')}
                         className="h-10 px-3 sm:h-8 sm:px-2.5 rounded-full bg-black/75 hover:bg-black border border-neutral-800 text-neutral-200 hover:text-white text-xs sm:text-[11px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-40"
                       >
                         <Upload className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
-                        <span>Andere</span>
+                        <span>{t('Andere', 'Change')}</span>
                       </button>
                     </div>
                   </div>
@@ -548,7 +548,7 @@ export function StickerMakerModal({
                       <div className="flex items-center justify-between gap-3 min-h-[32px] sm:min-h-0">
                         <span className="text-xs font-medium text-neutral-200 flex items-center gap-2">
                           <Scissors className="w-3.5 h-3.5 text-neutral-400" />
-                          Achtergrond verwijderen
+                          {t('Achtergrond verwijderen', 'Remove background')}
                         </span>
                         <button
                           type="button"
@@ -574,14 +574,17 @@ export function StickerMakerModal({
 
                       {!prepared.segmentationSupported && (
                         <p className="text-[11px] text-neutral-400 leading-relaxed">
-                          Automatisch uitknippen is niet beschikbaar op dit apparaat; je kunt de sticker nog wel opslaan.
+                          {t(
+                            'Automatisch uitknippen is niet beschikbaar op dit apparaat; je kunt de sticker nog wel opslaan.',
+                            'Automatic cutout is unavailable on this device; you can still save the sticker.',
+                          )}
                         </p>
                       )}
 
                       {removeBackground && prepared.segmentationSupported && (
                         <div className="flex flex-col gap-1">
                           <div className="flex items-center justify-between text-[11px] text-neutral-400">
-                            <span>Uitknip-drempel</span>
+                            <span>{t('Uitknip-drempel', 'Cutout threshold')}</span>
                             <span className="tabular-nums">{Math.round(threshold * 100)}%</span>
                           </div>
                           <input
@@ -599,7 +602,7 @@ export function StickerMakerModal({
                       <div className="pt-2 border-t border-neutral-800/80 flex items-center justify-between gap-3 min-h-[32px] sm:min-h-0">
                         <span className="text-xs font-medium text-neutral-200 flex items-center gap-2">
                           <Sparkles className="w-3.5 h-3.5 text-neutral-400" />
-                          Witte sticker-rand
+                          {t('Witte sticker-rand', 'White sticker border')}
                         </span>
                         <button
                           type="button"
@@ -645,7 +648,7 @@ export function StickerMakerModal({
                   className="flex-1 min-h-[48px] sm:min-h-[46px] rounded-full bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-white text-sm font-medium transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
                 >
                   <Check className="w-4 h-4" />
-                  <span>{isSaving ? 'Opslaan...' : 'Opslaan'}</span>
+                  <span>{isSaving ? t('Opslaan...', 'Saving...') : t('Opslaan', 'Save')}</span>
                 </button>
                 <button
                   type="button"
@@ -654,7 +657,7 @@ export function StickerMakerModal({
                   className="flex-1 min-h-[48px] sm:min-h-[46px] rounded-full bg-white hover:bg-neutral-200 text-black text-sm font-semibold transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
                 >
                   <Send className="w-4 h-4" />
-                  <span>{isSaving ? 'Bezig...' : 'Versturen'}</span>
+                  <span>{isSaving ? t('Bezig...', 'Sending...') : t('Versturen', 'Send')}</span>
                 </button>
               </div>
             )}

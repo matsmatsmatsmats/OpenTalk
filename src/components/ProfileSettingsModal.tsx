@@ -8,6 +8,7 @@ import {
   EyeOff,
   Flag,
   Gauge,
+  Globe,
   Lock,
   LogOut,
   RefreshCw,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {type ChangeEvent, type FormEvent, useEffect, useMemo, useRef, useState} from 'react';
+import {useLanguage} from '../i18n/index.tsx';
 import type {AdminUserRecord, BadgeColor, StoredReport, UnblockRequest} from '../types.ts';
 import {useDataSaver} from '../utils/dataSaver.ts';
 import {usePublicChatNotifications} from '../utils/notifications.ts';
@@ -109,8 +111,8 @@ interface ProfileSettingsModalProps {
   onOpenLegal?: (type: 'privacy' | 'terms') => void;
 }
 
-function formatReportDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleString('nl-NL', {
+function formatReportDate(timestamp: number, locale: string): string {
+  return new Date(timestamp).toLocaleString(locale, {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -160,6 +162,7 @@ export function ProfileSettingsModal({
   onDeleteUnblockRequest,
   onOpenLegal,
 }: ProfileSettingsModalProps) {
+  const {t, lang, setLanguage, locale} = useLanguage();
   const [dataSaverEnabled, setDataSaverEnabled] = useDataSaver();
   const [publicChatNotifsEnabled, setPublicChatNotifsEnabled] = usePublicChatNotifications();
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
@@ -233,9 +236,9 @@ export function ProfileSettingsModal({
     if (open && senderName !== prevSenderNameRef.current) {
       prevSenderNameRef.current = senderName;
       setDraftName(senderName);
-      setSavedNotice('Naam opgeslagen.');
+      setSavedNotice(t('Naam opgeslagen.', 'Name saved.'));
     }
-  }, [open, senderName]);
+  }, [open, senderName, t]);
 
   useEffect(() => {
     if (!confirmDeleteUserKey && !confirmDeleteReportTarget) {
@@ -271,7 +274,7 @@ export function ProfileSettingsModal({
     }
     const cleaned = draftName.replace(/\s+/g, ' ').trim();
     if (!cleaned) {
-      setError('Vul een geldige naam in.');
+      setError(t('Vul een geldige naam in.', 'Please enter a valid name.'));
       return;
     }
     setError(null);
@@ -281,7 +284,7 @@ export function ProfileSettingsModal({
     try {
       const result = await onChangeName(cleaned);
       if (result.ok) {
-        setSavedNotice('Naam opgeslagen.');
+        setSavedNotice(t('Naam opgeslagen.', 'Name saved.'));
       } else if (result.error) {
         setError(result.error);
       }
@@ -304,9 +307,9 @@ export function ProfileSettingsModal({
       const result = await onUpdateBio(cleanedBio);
       if (result.ok) {
         setDraftBio(cleanedBio);
-        setSavedNotice('Bio opgeslagen.');
+        setSavedNotice(t('Bio opgeslagen.', 'Bio saved.'));
       } else {
-        setError(result.error || 'Bio opslaan mislukt.');
+        setError(result.error || t('Bio opslaan mislukt.', 'Failed to save bio.'));
       }
     } finally {
       setIsBusy(false);
@@ -319,7 +322,12 @@ export function ProfileSettingsModal({
       return;
     }
     if (newPassword.length < 8) {
-      setError('Nieuw wachtwoord moet minimaal 8 tekens bevatten.');
+      setError(
+        t(
+          'Nieuw wachtwoord moet minimaal 8 tekens bevatten.',
+          'New password must be at least 8 characters long.',
+        ),
+      );
       setSavedNotice(null);
       return;
     }
@@ -332,9 +340,9 @@ export function ProfileSettingsModal({
       const result = await onChangePassword(newPassword);
       if (result.ok) {
         setNewPassword('');
-        setSavedNotice('Wachtwoord aangepast.');
+        setSavedNotice(t('Wachtwoord aangepast.', 'Password updated.'));
       } else {
-        setError(result.error || 'Wachtwoord wijzigen mislukt.');
+        setError(result.error || t('Wachtwoord wijzigen mislukt.', 'Failed to update password.'));
       }
     } finally {
       setIsBusy(false);
@@ -349,7 +357,12 @@ export function ProfileSettingsModal({
     }
 
     if (!isAllowedAvatarFile(file)) {
-      setError('Alleen afbeeldingen (JPG, PNG, GIF, WEBP) zijn toegestaan.');
+      setError(
+        t(
+          'Alleen afbeeldingen (JPG, PNG, GIF, WEBP) zijn toegestaan.',
+          'Only images (JPG, PNG, GIF, WEBP) are allowed.',
+        ),
+      );
       return;
     }
 
@@ -359,12 +372,14 @@ export function ProfileSettingsModal({
     try {
       const result = await onUploadAvatar(file);
       if (result.ok) {
-        setSavedNotice('Profielfoto aangepast.');
+        setSavedNotice(t('Profielfoto aangepast.', 'Profile picture updated.'));
       } else {
-        setError(result.error || 'Uploaden van profielfoto mislukt.');
+        setError(
+          result.error || t('Uploaden van profielfoto mislukt.', 'Failed to upload profile picture.'),
+        );
       }
     } catch {
-      setError('Uploaden van profielfoto mislukt.');
+      setError(t('Uploaden van profielfoto mislukt.', 'Failed to upload profile picture.'));
     } finally {
       setIsBusy(false);
     }
@@ -380,12 +395,14 @@ export function ProfileSettingsModal({
     try {
       const result = await onRemoveAvatar();
       if (result.ok) {
-        setSavedNotice('Profielfoto verwijderd.');
+        setSavedNotice(t('Profielfoto verwijderd.', 'Profile picture removed.'));
       } else {
-        setError(result.error || 'Kon profielfoto niet verwijderen.');
+        setError(
+          result.error || t('Kon profielfoto niet verwijderen.', 'Could not remove profile picture.'),
+        );
       }
     } catch {
-      setError('Kon profielfoto niet verwijderen.');
+      setError(t('Kon profielfoto niet verwijderen.', 'Could not remove profile picture.'));
     } finally {
       setIsBusy(false);
     }
@@ -405,7 +422,7 @@ export function ProfileSettingsModal({
     try {
       const res = await onVerifyUser(user.name, verified, color);
       if (!res.ok) {
-        setModerationMessage(res.error || 'Verifiëren mislukt.');
+        setModerationMessage(res.error || t('Verifiëren mislukt.', 'Verification failed.'));
       }
     } finally {
       setBusyActionKey(null);
@@ -423,10 +440,12 @@ export function ProfileSettingsModal({
       const res = await onBlockUser(targetName, shouldBlock);
       if (res.ok) {
         setModerationMessage(
-          shouldBlock ? `${targetName} is geblokkeerd.` : `${targetName} is gedeblokkeerd.`,
+          shouldBlock
+            ? t(`${targetName} is geblokkeerd.`, `${targetName} has been blocked.`)
+            : t(`${targetName} is gedeblokkeerd.`, `${targetName} has been unblocked.`),
         );
       } else {
-        setModerationMessage(res.error || 'Actie mislukt.');
+        setModerationMessage(res.error || t('Actie mislukt.', 'Action failed.'));
       }
     } finally {
       setBusyActionKey(null);
@@ -445,9 +464,11 @@ export function ProfileSettingsModal({
       if (res.ok) {
         setConfirmDeleteUserKey(null);
         setConfirmDeleteReportTarget(null);
-        setModerationMessage(`${targetName} is definitief verwijderd.`);
+        setModerationMessage(
+          t(`${targetName} is definitief verwijderd.`, `${targetName} has been permanently deleted.`),
+        );
       } else {
-        setModerationMessage(res.error || 'Verwijderen mislukt.');
+        setModerationMessage(res.error || t('Verwijderen mislukt.', 'Deletion failed.'));
       }
     } finally {
       setBusyActionKey(null);
@@ -515,18 +536,18 @@ export function ProfileSettingsModal({
             <div className="flex sm:hidden items-center justify-between w-full shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-neutral-900 bg-black">
               <h2 className="text-lg font-bold tracking-tight text-white">
                 {activeTab === 'profile'
-                  ? 'Profiel'
+                  ? t('Profiel', 'Profile')
                   : activeTab === 'reports'
-                    ? 'Meldingen'
+                    ? t('Meldingen', 'Reports')
                     : canModerate
-                      ? 'Gebruikersbeheer'
-                      : 'Verificatie'}
+                      ? t('Gebruikersbeheer', 'User management')
+                      : t('Verificatie', 'Verification')}
               </h2>
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isBusy}
-                aria-label="Sluiten"
+                aria-label={t('Sluiten', 'Close')}
                 className="w-11 h-11 -mr-2 rounded-xl flex items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
               >
                 <X className="w-5 h-5" />
@@ -537,7 +558,7 @@ export function ProfileSettingsModal({
               type="button"
               onClick={onClose}
               disabled={isBusy}
-              aria-label="Sluiten"
+              aria-label={t('Sluiten', 'Close')}
               className="hidden sm:flex absolute top-5 right-5 p-2 rounded-xl text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors"
             >
               <X className="w-5 h-5" />
@@ -565,12 +586,12 @@ export function ProfileSettingsModal({
                 className="hidden sm:block text-2xl sm:text-3xl font-bold tracking-tight text-white mb-5"
               >
                 {activeTab === 'profile'
-                  ? 'Profiel'
+                  ? t('Profiel', 'Profile')
                   : activeTab === 'reports'
-                    ? 'Meldingen'
+                    ? t('Meldingen', 'Reports')
                     : canModerate
-                      ? 'Gebruikersbeheer'
-                      : 'Verificatie'}
+                      ? t('Gebruikersbeheer', 'User management')
+                      : t('Verificatie', 'Verification')}
               </motion.h2>
             </AnimatePresence>
 
@@ -592,7 +613,7 @@ export function ProfileSettingsModal({
                       className="absolute inset-0 rounded-xl bg-white"
                     />
                   )}
-                  <span className="relative z-10">Profiel</span>
+                  <span className="relative z-10">{t('Profiel', 'Profile')}</span>
                 </button>
                 {canModerate && (
                   <button
@@ -615,7 +636,8 @@ export function ProfileSettingsModal({
                       />
                     )}
                     <span className="relative z-10">
-                      Meldingen{totalModerationAttention > 0 ? ` (${totalModerationAttention})` : ''}
+                      {t('Meldingen', 'Reports')}
+                      {totalModerationAttention > 0 ? ` (${totalModerationAttention})` : ''}
                     </span>
                   </button>
                 )}
@@ -637,7 +659,9 @@ export function ProfileSettingsModal({
                         className="absolute inset-0 rounded-xl bg-white"
                       />
                     )}
-                    <span className="relative z-10">{canModerate ? 'Gebruikers' : 'Verificatie'}</span>
+                    <span className="relative z-10">
+                      {canModerate ? t('Gebruikers', 'Users') : t('Verificatie', 'Verification')}
+                    </span>
                   </button>
                 )}
               </div>
@@ -672,7 +696,10 @@ export function ProfileSettingsModal({
                     )}
                     {isGuest && (
                       <p className="text-xs text-neutral-500 max-w-xs leading-relaxed">
-                        Je bent niet ingelogd. Zonder account: max. 3 tekstberichten en 1 min bellen per dag (geen media/audio).
+                        {t(
+                          'Je bent niet ingelogd. Zonder account: max. 3 tekstberichten en 1 min bellen per dag (geen media/audio).',
+                          'You are not signed in. Guest limits: max 3 text messages and 1 min calling per day (no media/audio).',
+                        )}
                       </p>
                     )}
                   </div>
@@ -694,7 +721,7 @@ export function ProfileSettingsModal({
                     className="w-full min-h-[48px] rounded-2xl bg-neutral-900 border border-neutral-800 text-white text-sm font-semibold hover:bg-neutral-800 disabled:opacity-50 transition-colors duration-150 flex items-center justify-center gap-2"
                   >
                     <Camera className="w-4 h-4" />
-                    <span>{isBusy ? 'Bezig...' : 'Profielfoto aanpassen'}</span>
+                    <span>{isBusy ? t('Bezig...', 'Working...') : t('Profielfoto aanpassen', 'Change profile picture')}</span>
                   </button>
 
                   {avatarUrl && (
@@ -705,7 +732,7 @@ export function ProfileSettingsModal({
                       className="w-full min-h-[42px] rounded-2xl border border-neutral-800/80 text-neutral-400 text-xs font-medium hover:text-white hover:bg-neutral-900 disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Profielfoto verwijderen</span>
+                      <span>{t('Profielfoto verwijderen', 'Remove profile picture')}</span>
                     </button>
                   )}
                 </div>
@@ -715,7 +742,7 @@ export function ProfileSettingsModal({
                     htmlFor="profile-name-input"
                     className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-2 px-1"
                   >
-                    Jouw naam
+                    {t('Jouw naam', 'Your name')}
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -730,7 +757,7 @@ export function ProfileSettingsModal({
                       }}
                       maxLength={28}
                       autoComplete="off"
-                      placeholder="Jouw naam"
+                      placeholder={t('Jouw naam', 'Your name')}
                       className="flex-1 min-w-0 bg-neutral-950 sm:bg-black border border-neutral-800 focus:border-white rounded-2xl px-4 py-3 text-base text-white placeholder-neutral-600 outline-none transition-colors duration-150"
                     />
                     <button
@@ -738,7 +765,7 @@ export function ProfileSettingsModal({
                       disabled={!canSaveName}
                       className="shrink-0 h-[48px] px-4 rounded-2xl bg-white text-black text-sm font-semibold hover:bg-neutral-200 disabled:bg-neutral-900 disabled:text-neutral-600 transition-colors"
                     >
-                      Opslaan
+                      {t('Opslaan', 'Save')}
                     </button>
                   </div>
                 </form>
@@ -753,7 +780,7 @@ export function ProfileSettingsModal({
                         htmlFor="profile-bio-input"
                         className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-500"
                       >
-                        Jouw bio
+                        {t('Jouw bio', 'Your bio')}
                       </label>
                       <span className="text-[11px] tabular-nums text-neutral-600">
                         {draftBio.length}/160
@@ -769,7 +796,7 @@ export function ProfileSettingsModal({
                       }}
                       maxLength={160}
                       rows={3}
-                      placeholder="Vertel iets over jezelf..."
+                      placeholder={t('Vertel iets over jezelf...', 'Tell others about yourself...')}
                       className="w-full resize-none bg-neutral-950 sm:bg-black border border-neutral-800 focus:border-white rounded-2xl px-4 py-3 text-sm text-white placeholder-neutral-600 outline-none transition-colors duration-150"
                     />
                     <div className="mt-2 flex justify-end">
@@ -778,7 +805,7 @@ export function ProfileSettingsModal({
                         disabled={!canSaveBio}
                         className="h-[42px] px-4 rounded-2xl bg-white text-black text-sm font-semibold hover:bg-neutral-200 disabled:bg-neutral-900 disabled:text-neutral-600 transition-colors"
                       >
-                        Opslaan
+                        {t('Opslaan', 'Save')}
                       </button>
                     </div>
                   </form>
@@ -795,7 +822,11 @@ export function ProfileSettingsModal({
                         className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500"
                       >
                         <Lock className="w-3 h-3" />
-                        <span>{hasPassword ? 'Nieuw wachtwoord' : 'Wachtwoord instellen'}</span>
+                        <span>
+                          {hasPassword
+                            ? t('Nieuw wachtwoord', 'New password')
+                            : t('Wachtwoord instellen', 'Set password')}
+                        </span>
                       </label>
                       <button
                         type="button"
@@ -805,12 +836,12 @@ export function ProfileSettingsModal({
                         {showPassword ? (
                           <>
                             <EyeOff className="w-3.5 h-3.5" />
-                            <span>Verberg</span>
+                            <span>{t('Verberg', 'Hide')}</span>
                           </>
                         ) : (
                           <>
                             <Eye className="w-3.5 h-3.5" />
-                            <span>Toon</span>
+                            <span>{t('Toon', 'Show')}</span>
                           </>
                         )}
                       </button>
@@ -827,7 +858,7 @@ export function ProfileSettingsModal({
                           if (savedNotice) setSavedNotice(null);
                         }}
                         autoComplete="new-password"
-                        placeholder="Min. 8 tekens"
+                        placeholder={t('Min. 8 tekens', 'Min. 8 characters')}
                         className="flex-1 min-w-0 bg-neutral-950 sm:bg-black border border-neutral-800 focus:border-white rounded-2xl px-4 py-3 text-base text-white placeholder-neutral-600 outline-none transition-colors duration-150"
                       />
                       <button
@@ -835,7 +866,7 @@ export function ProfileSettingsModal({
                         disabled={!canSavePassword}
                         className="shrink-0 h-[48px] px-4 rounded-2xl bg-white text-black text-sm font-semibold hover:bg-neutral-200 disabled:bg-neutral-900 disabled:text-neutral-600 transition-colors"
                       >
-                        Opslaan
+                        {t('Opslaan', 'Save')}
                       </button>
                     </div>
                   </form>
@@ -844,12 +875,12 @@ export function ProfileSettingsModal({
                 {!isGuest && (onLinkGoogle || googleEmail) && (
                   <div className="w-full text-left pt-5 mt-5 border-t border-neutral-800/80">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-2 px-1">
-                      Google-account (optioneel)
+                      {t('Google-account (optioneel)', 'Google account (optional)')}
                     </p>
                     {googleEmail ? (
                       <div className="flex items-center justify-between gap-2 rounded-2xl bg-black border border-neutral-800 px-3.5 py-2.5">
                         <span className="text-xs text-neutral-200 truncate">
-                          Gekoppeld: {googleEmail}
+                          {t(`Gekoppeld: ${googleEmail}`, `Linked: ${googleEmail}`)}
                         </span>
                         {onUnlinkGoogle && hasPassword && (
                           <button
@@ -862,9 +893,9 @@ export function ProfileSettingsModal({
                               try {
                                 const res = await onUnlinkGoogle();
                                 if (res.ok) {
-                                  setSavedNotice('Google-account ontkoppeld.');
+                                  setSavedNotice(t('Google-account ontkoppeld.', 'Google account unlinked.'));
                                 } else {
-                                  setError(res.error || 'Ontkoppelen mislukt.');
+                                  setError(res.error || t('Ontkoppelen mislukt.', 'Failed to unlink.'));
                                 }
                               } finally {
                                 setIsBusy(false);
@@ -872,7 +903,7 @@ export function ProfileSettingsModal({
                             }}
                             className="px-2.5 py-1 rounded-xl text-[11px] font-medium bg-neutral-900 text-neutral-300 hover:text-white hover:bg-neutral-800 disabled:opacity-50 transition-colors shrink-0"
                           >
-                            Ontkoppelen
+                            {t('Ontkoppelen', 'Unlink')}
                           </button>
                         )}
                       </div>
@@ -888,9 +919,9 @@ export function ProfileSettingsModal({
                             try {
                               const res = await onLinkGoogle();
                               if (res.ok) {
-                                setSavedNotice('Google-account gekoppeld.');
+                                setSavedNotice(t('Google-account gekoppeld.', 'Google account linked.'));
                               } else {
-                                setError(res.error || 'Koppelen mislukt.');
+                                setError(res.error || t('Koppelen mislukt.', 'Failed to link.'));
                               }
                             } finally {
                               setIsBusy(false);
@@ -916,7 +947,7 @@ export function ProfileSettingsModal({
                               d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
                             />
                           </svg>
-                          <span>Google-account koppelen</span>
+                          <span>{t('Google-account koppelen', 'Link Google account')}</span>
                         </button>
                       )
                     )}
@@ -926,7 +957,10 @@ export function ProfileSettingsModal({
                 {blockedUsers.length > 0 && onUnblockPersonalUser && (
                   <div className="w-full text-left pt-5 mt-5 border-t border-neutral-800/80">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-2.5 px-1">
-                      Door jou geblokkeerd ({blockedUsers.length})
+                      {t(
+                        `Door jou geblokkeerd (${blockedUsers.length})`,
+                        `Blocked by you (${blockedUsers.length})`,
+                      )}
                     </p>
                     <div className="space-y-1.5 max-h-40 overflow-y-auto">
                       {blockedUsers.map((blockedLower) => (
@@ -949,7 +983,7 @@ export function ProfileSettingsModal({
                             onClick={() => void onUnblockPersonalUser(blockedLower)}
                             className="px-2.5 py-1 rounded-xl text-[11px] font-medium bg-neutral-900 text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors shrink-0"
                           >
-                            Deblokkeren
+                            {t('Deblokkeren', 'Unblock')}
                           </button>
                         </div>
                       ))}
@@ -959,7 +993,53 @@ export function ProfileSettingsModal({
 
                 <div className="w-full text-left pt-5 mt-5 border-t border-neutral-800/80">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-2 px-1">
-                    Meldingen
+                    {t('Taal', 'Language')}
+                  </p>
+                  <div className="w-full rounded-2xl bg-black border border-neutral-800 px-3.5 py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-xl bg-neutral-900 border border-neutral-800 text-neutral-200 flex items-center justify-center shrink-0">
+                        <Globe className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-white">{t('Weergavetaal', 'Display language')}</p>
+                        <p className="text-[11px] text-neutral-400 leading-relaxed mt-0.5">
+                          {t(
+                            'Standaard gebaseerd op je regio (Nederlands in Nederland, Engels daarbuiten).',
+                            'Defaults to your region (Dutch in the Netherlands, English everywhere else).',
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 rounded-xl bg-neutral-900 border border-neutral-800 p-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setLanguage('nl')}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                          lang === 'nl'
+                            ? 'bg-white text-black'
+                            : 'text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        NL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLanguage('en')}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                          lang === 'en'
+                            ? 'bg-white text-black'
+                            : 'text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        EN
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="w-full text-left pt-5 mt-5 border-t border-neutral-800/80">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-2 px-1">
+                    {t('Meldingen', 'Notifications')}
                   </p>
                   <div className="w-full rounded-2xl bg-black border border-neutral-800 px-3.5 py-3 flex items-center justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
@@ -971,9 +1051,14 @@ export function ProfileSettingsModal({
                         )}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-white">Publieke groepschat</p>
+                        <p className="text-sm font-medium text-white">
+                          {t('Publieke groepschat', 'Public group chat')}
+                        </p>
                         <p className="text-[11px] text-neutral-400 leading-relaxed mt-0.5">
-                          Ontvang meldingen, oproepen en ongelezen bolletjes van de publieke groepschat.
+                          {t(
+                            'Ontvang meldingen, oproepen en ongelezen bolletjes van de publieke groepschat.',
+                            'Receive messages, calls, and unread badges from the public group chat.',
+                          )}
                         </p>
                       </div>
                     </div>
@@ -981,7 +1066,7 @@ export function ProfileSettingsModal({
                       type="button"
                       role="switch"
                       aria-checked={publicChatNotifsEnabled}
-                      aria-label="Meldingen van de publieke groepschat"
+                      aria-label={t('Meldingen van de publieke groepschat', 'Public group chat notifications')}
                       onClick={() => setPublicChatNotifsEnabled(!publicChatNotifsEnabled)}
                       className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${
                         publicChatNotifsEnabled
@@ -1002,7 +1087,7 @@ export function ProfileSettingsModal({
 
                 <div className="w-full text-left pt-5 mt-5 border-t border-neutral-800/80">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-2 px-1">
-                    Dataverbruik
+                    {t('Dataverbruik', 'Data usage')}
                   </p>
                   <div className="w-full rounded-2xl bg-black border border-neutral-800 px-3.5 py-3 flex items-center justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
@@ -1010,9 +1095,14 @@ export function ProfileSettingsModal({
                         <Gauge className="w-4 h-4" />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-white">Minder dataverbruik</p>
+                        <p className="text-sm font-medium text-white">
+                          {t('Minder dataverbruik', 'Data Saver')}
+                        </p>
                         <p className="text-[11px] text-neutral-400 leading-relaxed mt-0.5">
-                          Comprimeert en optimaliseert automatisch ontvangen foto’s, video’s, audio, bestanden en videobellen met zo min mogelijk kwaliteitsverlies.
+                          {t(
+                            'Comprimeert en optimaliseert automatisch ontvangen foto’s, video’s, audio, bestanden en videobellen met zo min mogelijk kwaliteitsverlies.',
+                            'Automatically compresses received photos, videos, audio, files, and video calls with minimal quality loss.',
+                          )}
                         </p>
                       </div>
                     </div>
@@ -1020,7 +1110,7 @@ export function ProfileSettingsModal({
                       type="button"
                       role="switch"
                       aria-checked={dataSaverEnabled}
-                      aria-label="Minder dataverbruik"
+                      aria-label={t('Minder dataverbruik', 'Data Saver')}
                       onClick={() => setDataSaverEnabled(!dataSaverEnabled)}
                       className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${
                         dataSaverEnabled
@@ -1049,7 +1139,7 @@ export function ProfileSettingsModal({
                       }}
                       className="hover:text-white underline underline-offset-2 transition-colors"
                     >
-                      Privacybeleid
+                      {t('Privacybeleid', 'Privacy Policy')}
                     </a>
                     <span aria-hidden="true">·</span>
                     <a
@@ -1060,7 +1150,7 @@ export function ProfileSettingsModal({
                       }}
                       className="hover:text-white underline underline-offset-2 transition-colors"
                     >
-                      Algemene voorwaarden
+                      {t('Algemene voorwaarden', 'Terms of Service')}
                     </a>
                   </div>
                 )}
@@ -1104,7 +1194,11 @@ export function ProfileSettingsModal({
                     className="w-full min-h-[46px] rounded-2xl border border-neutral-800 bg-black text-neutral-300 hover:text-white hover:bg-neutral-900 disabled:opacity-50 transition-colors duration-150 text-sm font-medium flex items-center justify-center gap-2"
                   >
                     <LogOut className="w-4 h-4" />
-                    <span>{isGuest ? 'Inloggen of account maken' : 'Uitloggen'}</span>
+                    <span>
+                      {isGuest
+                        ? t('Inloggen of account maken', 'Sign in or create account')
+                        : t('Uitloggen', 'Sign out')}
+                    </span>
                   </button>
                 </div>
               </motion.div>
@@ -1123,8 +1217,12 @@ export function ProfileSettingsModal({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-neutral-400 tabular-nums">
                     {reports.length === 0
-                      ? 'Geen openstaande meldingen'
-                      : `${reports.length} ${reports.length === 1 ? 'melding' : 'meldingen'}`}
+                      ? t('Geen openstaande meldingen', 'No open reports')
+                      : `${reports.length} ${
+                          reports.length === 1
+                            ? t('melding', 'report')
+                            : t('meldingen', 'reports')
+                        }`}
                   </span>
                   {onFetchReports && (
                     <button
@@ -1133,7 +1231,7 @@ export function ProfileSettingsModal({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs font-medium text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Vernieuwen</span>
+                      <span>{t('Vernieuwen', 'Refresh')}</span>
                     </button>
                   )}
                 </div>
@@ -1147,9 +1245,14 @@ export function ProfileSettingsModal({
                 {reports.length === 0 ? (
                   <div className="rounded-2xl border border-neutral-800/80 bg-black/70 p-8 text-center">
                     <Flag className="w-6 h-6 text-neutral-600 mx-auto mb-2" />
-                    <p className="text-sm font-medium text-neutral-300">Geen meldingen</p>
+                    <p className="text-sm font-medium text-neutral-300">
+                      {t('Geen meldingen', 'No reports')}
+                    </p>
                     <p className="text-xs text-neutral-500 mt-1">
-                      Als iemand een gebruiker meldt, verschijnt die melding hier.
+                      {t(
+                        'Als iemand een gebruiker meldt, verschijnt die melding hier.',
+                        'When someone reports a user, it will appear here.',
+                      )}
                     </p>
                   </div>
                 ) : (
@@ -1176,7 +1279,9 @@ export function ProfileSettingsModal({
                                   color={getEffectiveBadgeColor(report.reporterName, verifiedBadges)}
                                   size="xs"
                                 />
-                                <span className="text-neutral-500">heeft</span>
+                                <span className="text-neutral-500">
+                                  {t('heeft', 'reported')}
+                                </span>
                                 <span className="font-semibold text-white">
                                   {report.targetName}
                                 </span>
@@ -1184,11 +1289,11 @@ export function ProfileSettingsModal({
                                   color={getEffectiveBadgeColor(report.targetName, verifiedBadges)}
                                   size="xs"
                                 />
-                                <span className="text-neutral-500">gemeld</span>
+                                {lang === 'nl' && <span className="text-neutral-500">gemeld</span>}
                               </div>
                               <p className="text-[11px] text-neutral-500 mt-0.5 tabular-nums">
-                                {formatReportDate(report.createdAt)}
-                                {isTargetBlocked ? ' · Geblokkeerd' : ''}
+                                {formatReportDate(report.createdAt, locale)}
+                                {isTargetBlocked ? t(' · Geblokkeerd', ' · Blocked') : ''}
                               </p>
                             </div>
                           </div>
@@ -1214,12 +1319,12 @@ export function ProfileSettingsModal({
                                 {isTargetBlocked ? (
                                   <>
                                     <ShieldCheck className="w-3.5 h-3.5" />
-                                    <span>Deblokkeren</span>
+                                    <span>{t('Deblokkeren', 'Unblock')}</span>
                                   </>
                                 ) : (
                                   <>
                                     <ShieldBan className="w-3.5 h-3.5" />
-                                    <span>Blokkeren</span>
+                                    <span>{t('Blokkeren', 'Block')}</span>
                                   </>
                                 )}
                               </button>
@@ -1234,14 +1339,14 @@ export function ProfileSettingsModal({
                                     onClick={() => void handleDeleteUserAction(report.targetName)}
                                     className="px-3 py-1.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-semibold transition-colors"
                                   >
-                                    Bevestig verwijder
+                                    {t('Bevestig verwijder', 'Confirm delete')}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteReportTarget(null)}
                                     className="px-2.5 py-1.5 rounded-xl bg-neutral-900 text-neutral-400 hover:text-white text-xs transition-colors"
                                   >
-                                    Annuleer
+                                    {t('Annuleer', 'Cancel')}
                                   </button>
                                 </div>
                               ) : (
@@ -1251,7 +1356,7 @@ export function ProfileSettingsModal({
                                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs font-medium text-red-400 hover:bg-red-500/15 transition-colors"
                                 >
                                   <UserX className="w-3.5 h-3.5" />
-                                  <span>Gebruiker verwijderen</span>
+                                  <span>{t('Gebruiker verwijderen', 'Delete user')}</span>
                                 </button>
                               )
                             )}
@@ -1263,7 +1368,7 @@ export function ProfileSettingsModal({
                                 className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                                <span>Wissen</span>
+                                <span>{t('Wissen', 'Dismiss')}</span>
                               </button>
                             )}
                           </div>
@@ -1276,16 +1381,19 @@ export function ProfileSettingsModal({
                 {unblockRequests.length > 0 && (
                   <div className="mt-6 space-y-3">
                     <h3 className="text-sm font-semibold text-white">
-                      Account openzetting aanvragen ({unblockRequests.length})
+                      {t(
+                        `Account openzetting aanvragen (${unblockRequests.length})`,
+                        `Unblock requests (${unblockRequests.length})`,
+                      )}
                     </h3>
                     <div className="space-y-2.5 sm:max-h-[42vh] sm:overflow-y-auto pr-0.5">
                       {unblockRequests.map((req) => {
                         const statusLabel =
                           req.status === 'approved'
-                            ? 'Opengezet'
+                            ? t('Opengezet', 'Approved')
                             : req.status === 'rejected'
-                              ? 'Geblokkeerd gebleven'
-                              : 'In afwachting';
+                              ? t('Geblokkeerd gebleven', 'Rejected')
+                              : t('In afwachting', 'Pending');
                         const statusBadgeClass =
                           req.status === 'approved'
                             ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
@@ -1310,7 +1418,7 @@ export function ProfileSettingsModal({
                                 </span>
                               </div>
                               <span className="text-[10px] text-neutral-500 tabular-nums shrink-0">
-                                {formatReportDate(req.createdAt)}
+                                {formatReportDate(req.createdAt, locale)}
                               </span>
                             </div>
 
@@ -1320,7 +1428,10 @@ export function ProfileSettingsModal({
 
                             {req.resolvedBy && req.resolvedAt && (
                               <p className="text-[11px] text-neutral-500 tabular-nums">
-                                Beoordeeld door {req.resolvedBy} · {formatReportDate(req.resolvedAt)}
+                                {t(
+                                  `Beoordeeld door ${req.resolvedBy} · ${formatReportDate(req.resolvedAt, locale)}`,
+                                  `Reviewed by ${req.resolvedBy} · ${formatReportDate(req.resolvedAt, locale)}`,
+                                )}
                               </p>
                             )}
 
@@ -1335,10 +1446,15 @@ export function ProfileSettingsModal({
                                     try {
                                       const res = await onAdminUnblockUser(req.username);
                                       if (res.ok) {
-                                        setModerationMessage(`Account van ${req.username} is weer opengezet.`);
+                                        setModerationMessage(
+                                          t(
+                                            `Account van ${req.username} is weer opengezet.`,
+                                            `${req.username}'s account has been unlocked.`,
+                                          ),
+                                        );
                                         if (onFetchUnblockRequests) void onFetchUnblockRequests();
                                       } else {
-                                        setModerationMessage(res.error || 'Openzetten mislukt.');
+                                        setModerationMessage(res.error || t('Openzetten mislukt.', 'Failed to unlock.'));
                                       }
                                     } finally {
                                       setBusyActionKey(null);
@@ -1346,7 +1462,7 @@ export function ProfileSettingsModal({
                                   }}
                                   className="px-3 py-1.5 rounded-xl bg-white text-black font-semibold text-xs hover:bg-neutral-200 disabled:opacity-50 transition-colors"
                                 >
-                                  Account openzetten
+                                  {t('Account openzetten', 'Unlock account')}
                                 </button>
                               )}
 
@@ -1360,9 +1476,14 @@ export function ProfileSettingsModal({
                                     try {
                                       const res = await onRejectUnblockRequest(req.id);
                                       if (res.ok) {
-                                        setModerationMessage(`Account van ${req.username} blijft geblokkeerd.`);
+                                        setModerationMessage(
+                                          t(
+                                            `Account van ${req.username} blijft geblokkeerd.`,
+                                            `${req.username}'s account remains blocked.`,
+                                          ),
+                                        );
                                       } else {
-                                        setModerationMessage(res.error || 'Afwijzen mislukt.');
+                                        setModerationMessage(res.error || t('Afwijzen mislukt.', 'Failed to reject.'));
                                       }
                                     } finally {
                                       setBusyActionKey(null);
@@ -1370,7 +1491,7 @@ export function ProfileSettingsModal({
                                   }}
                                   className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-800 disabled:opacity-50 text-xs font-medium transition-colors"
                                 >
-                                  Geblokkeerd houden
+                                  {t('Geblokkeerd houden', 'Keep blocked')}
                                 </button>
                               )}
 
@@ -1382,7 +1503,7 @@ export function ProfileSettingsModal({
                                   className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium text-neutral-500 hover:text-white hover:bg-neutral-900 disabled:opacity-50 transition-colors"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Wissen</span>
+                                  <span>{t('Wissen', 'Delete')}</span>
                                 </button>
                               )}
                             </div>
@@ -1412,7 +1533,7 @@ export function ProfileSettingsModal({
                       type="text"
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
-                      placeholder="Zoek gebruiker..."
+                      placeholder={t('Zoek gebruiker...', 'Search user...')}
                       className="w-full bg-neutral-950 sm:bg-black border border-neutral-800 focus:border-white rounded-2xl pl-10 pr-4 py-2.5 text-base sm:text-sm text-white placeholder-neutral-600 outline-none transition-colors"
                     />
                   </div>
@@ -1420,8 +1541,8 @@ export function ProfileSettingsModal({
                     <button
                       type="button"
                       onClick={() => void onFetchAdminUsers()}
-                      aria-label="Gebruikers vernieuwen"
-                      title="Vernieuwen"
+                      aria-label={t('Gebruikers vernieuwen', 'Refresh users')}
+                      title={t('Vernieuwen', 'Refresh')}
                       className="h-[44px] sm:h-[42px] px-3 rounded-2xl bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors shrink-0 flex items-center justify-center"
                     >
                       <RefreshCw className="w-4 h-4" />
@@ -1438,7 +1559,7 @@ export function ProfileSettingsModal({
                 <div className="space-y-2.5 sm:max-h-[52vh] sm:overflow-y-auto pr-0.5">
                   {filteredAdminUsers.length === 0 ? (
                     <p className="text-xs text-neutral-500 text-center py-6">
-                      Geen gebruikers gevonden.
+                      {t('Geen gebruikers gevonden.', 'No users found.')}
                     </p>
                   ) : (
                     filteredAdminUsers.map((user) => {
@@ -1473,10 +1594,15 @@ export function ProfileSettingsModal({
                                   {user.online ? 'Online' : 'Offline'}
                                   {user.isBlocked
                                     ? typeof user.suspendedUntil === 'number' && user.suspendedUntil > Date.now()
-                                      ? ` · Vastgezet tot ${formatReportDate(user.suspendedUntil)}`
-                                      : ' · Geblokkeerd'
+                                      ? t(
+                                          ` · Vastgezet tot ${formatReportDate(user.suspendedUntil, locale)}`,
+                                          ` · Suspended until ${formatReportDate(user.suspendedUntil, locale)}`,
+                                        )
+                                      : t(' · Geblokkeerd', ' · Blocked')
                                     : ''}
-                                  {user.isBuiltInVerified ? ' · Standaard geverifieerd' : ''}
+                                  {user.isBuiltInVerified
+                                    ? t(' · Standaard geverifieerd', ' · Default verified')
+                                    : ''}
                                 </p>
                               </div>
                             </div>
@@ -1490,7 +1616,7 @@ export function ProfileSettingsModal({
                                     onClick={() =>
                                       void handleBlockAction(user.name, !user.isBlocked)
                                     }
-                                    title={user.isBlocked ? 'Deblokkeren' : 'Blokkeren'}
+                                    title={user.isBlocked ? t('Deblokkeren', 'Unblock') : t('Blokkeren', 'Block')}
                                     className={`px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors flex items-center gap-1 ${
                                       user.isBlocked
                                         ? 'bg-neutral-800 text-white hover:bg-neutral-700'
@@ -1500,12 +1626,12 @@ export function ProfileSettingsModal({
                                     {user.isBlocked ? (
                                       <>
                                         <ShieldCheck className="w-3.5 h-3.5" />
-                                        <span className="hidden sm:inline">Deblokkeren</span>
+                                        <span className="hidden sm:inline">{t('Deblokkeren', 'Unblock')}</span>
                                       </>
                                     ) : (
                                       <>
                                         <ShieldBan className="w-3.5 h-3.5" />
-                                        <span className="hidden sm:inline">Blokkeren</span>
+                                        <span className="hidden sm:inline">{t('Blokkeren', 'Block')}</span>
                                       </>
                                     )}
                                   </button>
@@ -1518,8 +1644,11 @@ export function ProfileSettingsModal({
                                         type="button"
                                         disabled={Boolean(busyActionKey)}
                                         onClick={() => void handleDeleteUserAction(user.name)}
-                                        aria-label={`${user.name} definitief verwijderen`}
-                                        title="Bevestigen"
+                                        aria-label={t(
+                                          `${user.name} definitief verwijderen`,
+                                          `Permanently delete ${user.name}`,
+                                        )}
+                                        title={t('Bevestigen', 'Confirm')}
                                         className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg bg-red-500 hover:bg-red-600 text-white flex items-center justify-center transition-colors"
                                       >
                                         <Check className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1527,8 +1656,8 @@ export function ProfileSettingsModal({
                                       <button
                                         type="button"
                                         onClick={() => setConfirmDeleteUserKey(null)}
-                                        aria-label="Annuleren"
-                                        title="Annuleren"
+                                        aria-label={t('Annuleren', 'Cancel')}
+                                        title={t('Annuleren', 'Cancel')}
                                         className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg bg-neutral-900 text-neutral-400 hover:text-white flex items-center justify-center transition-colors"
                                       >
                                         <X className="w-3.5 h-3.5" />
@@ -1538,8 +1667,8 @@ export function ProfileSettingsModal({
                                     <button
                                       type="button"
                                       onClick={() => setConfirmDeleteUserKey(userLower)}
-                                      aria-label={`${user.name} verwijderen`}
-                                      title="Gebruiker verwijderen"
+                                      aria-label={t(`${user.name} verwijderen`, `Delete ${user.name}`)}
+                                      title={t('Gebruiker verwijderen', 'Delete user')}
                                       className="p-2.5 sm:p-1.5 rounded-xl bg-neutral-900 border border-neutral-800 text-red-400 hover:bg-red-500/15 transition-colors"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -1568,8 +1697,8 @@ export function ProfileSettingsModal({
                                           void handleVerifyAction(user, true, option.value);
                                         }
                                       }}
-                                      aria-label={`Vinkje kleur ${option.label}`}
-                                      title={option.label}
+                                      aria-label={t(`Vinkje kleur ${option.label}`, `Badge color ${option.labelEn}`)}
+                                      title={t(option.label, option.labelEn)}
                                       className={`w-7 h-7 sm:w-5 sm:h-5 rounded-full ${option.bgClass} transition-transform hover:scale-110 flex items-center justify-center ${
                                         isSelected
                                           ? 'ring-2 ring-white ring-offset-2 ring-offset-black'
@@ -1594,7 +1723,7 @@ export function ProfileSettingsModal({
                                     }
                                     className="px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-800 text-xs font-medium transition-colors"
                                   >
-                                    Ontverifiëren
+                                    {t('Ontverifiëren', 'Unverify')}
                                   </button>
                                 ) : (
                                   <button
@@ -1606,7 +1735,7 @@ export function ProfileSettingsModal({
                                     className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-xl bg-white text-black hover:bg-neutral-200 text-xs font-semibold transition-colors"
                                   >
                                     <BadgeCheck className="w-3.5 h-3.5" />
-                                    <span>Verifiëren</span>
+                                    <span>{t('Verifiëren', 'Verify')}</span>
                                   </button>
                                 )}
                               </div>

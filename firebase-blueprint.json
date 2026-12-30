@@ -102,7 +102,7 @@
         },
         "text": {
           "type": "string",
-          "description": "AES-256-GCM encrypted message content (or legacy plain text up to 4000 chars).",
+          "description": "Plain text message content (up to 4000 chars).",
           "maxLength": 24000
         },
         "attachments": {

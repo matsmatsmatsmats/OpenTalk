@@ -6,6 +6,7 @@ import type {
   PendingEmailChallenge,
   PendingGoogleSetup,
 } from '../hooks/useTalkChat.ts';
+import {useLanguage} from '../i18n/index.tsx';
 import {
   TRANSITION_BACKDROP,
   TRANSITION_MICRO_CONTROL,
@@ -88,6 +89,7 @@ export function NamePrompt({
   onOpenLegal,
   onUserInteractForNotifications,
 }: NamePromptProps) {
+  const {t, lang, setLanguage, locale} = useLanguage();
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -192,22 +194,24 @@ export function NamePrompt({
     const cleaned = name.replace(/\s+/g, ' ').trim();
     const cleanedEmail = email.trim().toLowerCase();
     if (!cleaned) {
-      setLocalError('Vul een naam in om door te gaan.');
+      setLocalError(t('Vul een naam in om door te gaan.', 'Please enter a name to continue.'));
       inputRef.current?.focus();
       return;
     }
     if (!cleanedEmail || !EMAIL_FORMAT_RE.test(cleanedEmail)) {
-      setLocalError('Vul een geldig e-mailadres in.');
+      setLocalError(t('Vul een geldig e-mailadres in.', 'Please enter a valid email address.'));
       emailRef.current?.focus();
       return;
     }
     if (!password) {
-      setLocalError('Vul een wachtwoord in.');
+      setLocalError(t('Vul een wachtwoord in.', 'Please enter a password.'));
       passwordRef.current?.focus();
       return;
     }
     if (mode === 'register' && password.length < 8) {
-      setLocalError('Wachtwoord moet minimaal 8 tekens lang zijn.');
+      setLocalError(
+        t('Wachtwoord moet minimaal 8 tekens lang zijn.', 'Password must be at least 8 characters long.'),
+      );
       passwordRef.current?.focus();
       return;
     }
@@ -223,7 +227,12 @@ export function NamePrompt({
     }
     const cleanCode = verificationCode.replace(/\D/g, '').slice(0, 6);
     if (cleanCode.length !== 6) {
-      setLocalError('Vul de 6-cijferige verificatiecode uit je e-mail in.');
+      setLocalError(
+        t(
+          'Vul de 6-cijferige verificatiecode uit je e-mail in.',
+          'Please enter the 6-digit verification code from your email.',
+        ),
+      );
       codeInputRef.current?.focus();
       return;
     }
@@ -260,7 +269,9 @@ export function NamePrompt({
     }
     const cleaned = googleUsername.replace(/\s+/g, ' ').trim();
     if (!cleaned) {
-      setLocalError('Kies een gebruikersnaam om door te gaan.');
+      setLocalError(
+        t('Kies een gebruikersnaam om door te gaan.', 'Please choose a username to continue.'),
+      );
       googleNameRef.current?.focus();
       return;
     }
@@ -303,11 +314,16 @@ export function NamePrompt({
                   }
                   const targetUsername = (blockedAccount.username || unblockUsername).trim();
                   if (!targetUsername) {
-                    setUnblockError('Vul je gebruikersnaam in.');
+                    setUnblockError(t('Vul je gebruikersnaam in.', 'Please enter your username.'));
                     return;
                   }
                   if (!unblockExplanation.trim()) {
-                    setUnblockError('Vul een uitleg in om een aanvraag te sturen.');
+                    setUnblockError(
+                      t(
+                        'Vul een uitleg in om een aanvraag te sturen.',
+                        'Please enter an explanation to send a request.',
+                      ),
+                    );
                     unblockExplanationRef.current?.focus();
                     return;
                   }
@@ -324,12 +340,12 @@ export function NamePrompt({
                     });
                     const data = (await res.json().catch(() => ({}))) as {error?: string};
                     if (!res.ok) {
-                      setUnblockError(data.error || 'Verzenden mislukt.');
+                      setUnblockError(data.error || t('Verzenden mislukt.', 'Failed to send request.'));
                     } else {
                       setUnblockSubmitted(true);
                     }
                   } catch {
-                    setUnblockError('Verbindingsfout bij verzenden.');
+                    setUnblockError(t('Verbindingsfout bij verzenden.', 'Connection error while sending.'));
                   } finally {
                     setUnblockSubmitting(false);
                   }
@@ -352,15 +368,18 @@ export function NamePrompt({
                 </div>
 
                 <h2 id="name-prompt-title" className="text-2xl sm:text-3xl font-bold tracking-tight text-white mb-2">
-                  Je account is vastgezet
+                  {t('Je account is vastgezet', 'Your account is suspended')}
                 </h2>
                 <p className="text-sm text-neutral-400 mb-3 leading-relaxed">
-                  Je account is voor 7 dagen vastgezet na meerdere meldingen tegen je account.
+                  {t(
+                    'Je account is voor 7 dagen vastgezet na meerdere meldingen tegen je account.',
+                    'Your account has been suspended for 7 days following multiple reports.',
+                  )}
                 </p>
                 {typeof blockedAccount.suspendedUntil === 'number' && blockedAccount.suspendedUntil > Date.now() && (
                   <p className="text-xs text-neutral-500 mb-5 tabular-nums">
-                    Vastgezet tot{' '}
-                    {new Date(blockedAccount.suspendedUntil).toLocaleString('nl-NL', {
+                    {t('Vastgezet tot ', 'Suspended until ')}
+                    {new Date(blockedAccount.suspendedUntil).toLocaleString(locale, {
                       day: 'numeric',
                       month: 'long',
                       year: 'numeric',
@@ -374,7 +393,10 @@ export function NamePrompt({
                 {unblockSubmitted ? (
                   <div className="w-full space-y-3 py-2">
                     <p className="text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-900/50 rounded-2xl p-4">
-                      Je aanvraag is succesvol verzonden naar de eigenaar. Je kunt wachten op goedkeuring of doorgaan zonder account.
+                      {t(
+                        'Je aanvraag is succesvol verzonden naar de eigenaar. Je kunt wachten op goedkeuring of doorgaan zonder account.',
+                        'Your appeal has been sent to the owner. You can wait for approval or continue without an account.',
+                      )}
                     </p>
                     <button
                       type="button"
@@ -384,7 +406,7 @@ export function NamePrompt({
                       }}
                       className="w-full min-h-[48px] rounded-2xl border border-neutral-800 bg-transparent text-neutral-300 hover:bg-neutral-900 hover:text-white transition-colors text-sm font-medium"
                     >
-                      Doorgaan zonder account
+                      {t('Doorgaan zonder account', 'Continue without account')}
                     </button>
                     <button
                       type="button"
@@ -394,14 +416,14 @@ export function NamePrompt({
                       }}
                       className="w-full min-h-[42px] rounded-2xl bg-white text-black text-sm font-semibold hover:bg-neutral-200 transition-colors"
                     >
-                      Terug naar inloggen
+                      {t('Terug naar inloggen', 'Back to sign in')}
                     </button>
                   </div>
                 ) : (
                   <div className="w-full space-y-3.5 text-left">
                     {blockedAccount.username ? (
                       <div className="w-full rounded-2xl border border-neutral-800/80 bg-black px-4 py-2.5 flex items-center justify-between gap-2">
-                        <span className="text-xs text-neutral-500">Account</span>
+                        <span className="text-xs text-neutral-500">{t('Account', 'Account')}</span>
                         <span className="text-sm font-semibold text-white truncate">
                           {blockedAccount.username}
                         </span>
@@ -409,14 +431,14 @@ export function NamePrompt({
                     ) : (
                       <div>
                         <label className="block text-xs font-medium text-neutral-400 mb-1">
-                          Gebruikersnaam
+                          {t('Gebruikersnaam', 'Username')}
                         </label>
                         <input
                           type="text"
                           value={unblockUsername}
                           onChange={(e) => setUnblockUsername(e.target.value)}
                           maxLength={28}
-                          placeholder="Jouw gebruikersnaam"
+                          placeholder={t('Jouw gebruikersnaam', 'Your username')}
                           className="w-full bg-black border border-neutral-800 focus:border-white rounded-2xl px-4 py-3 text-sm text-white placeholder-neutral-600 outline-none transition-colors"
                         />
                       </div>
@@ -427,7 +449,9 @@ export function NamePrompt({
                       disabled={unblockSubmitting}
                       className="w-full min-h-[52px] rounded-2xl bg-white text-black text-base font-semibold hover:bg-neutral-200 disabled:bg-neutral-900 disabled:text-neutral-600 transition-colors duration-150"
                     >
-                      {unblockSubmitting ? 'Verzenden...' : 'account openzetting aanvragen'}
+                      {unblockSubmitting
+                        ? t('Verzenden...', 'Sending...')
+                        : t('Account openzetting aanvragen', 'Request unblock')}
                     </button>
 
                     <div>
@@ -435,7 +459,7 @@ export function NamePrompt({
                         htmlFor="unblock-explanation-input"
                         className="block text-xs font-medium text-neutral-400 mb-1"
                       >
-                        Uitleg (vereist)
+                        {t('Uitleg (vereist)', 'Explanation (required)')}
                       </label>
                       <textarea
                         id="unblock-explanation-input"
@@ -450,7 +474,10 @@ export function NamePrompt({
                         }}
                         rows={3}
                         maxLength={500}
-                        placeholder="Waarom moet je account weer opengezet worden?"
+                        placeholder={t(
+                          'Waarom moet je account weer opengezet worden?',
+                          'Why should your account be unlocked?',
+                        )}
                         className="w-full bg-black border border-neutral-800 focus:border-white rounded-2xl px-4 py-3 text-sm text-white placeholder-neutral-600 outline-none transition-colors resize-none"
                       />
                     </div>
@@ -467,7 +494,7 @@ export function NamePrompt({
                       }}
                       className="w-full min-h-[46px] rounded-2xl border border-neutral-800/80 bg-transparent text-neutral-400 hover:bg-neutral-900/80 hover:text-white disabled:opacity-50 transition-colors text-sm font-medium px-4"
                     >
-                      Doorgaan zonder account
+                      {t('Doorgaan zonder account', 'Continue without account')}
                     </button>
 
                     <button
@@ -479,7 +506,7 @@ export function NamePrompt({
                       className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 text-xs text-neutral-500 hover:text-white transition-colors"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Terug naar inloggen</span>
+                      <span>{t('Terug naar inloggen', 'Back to sign in')}</span>
                     </button>
                   </div>
                 )}
@@ -518,12 +545,18 @@ export function NamePrompt({
                   id="name-prompt-title"
                   className="text-2xl sm:text-3xl font-bold tracking-tight text-white mb-2"
                 >
-                  Kies je naam.
+                  {t('Kies je naam.', 'Choose your name.')}
                 </h2>
                 <p className="text-sm text-neutral-400 mb-6">
                   {pendingGoogleSetup.email
-                    ? `Verbonden met ${pendingGoogleSetup.email}. Kies hoe anderen je zien.`
-                    : 'Kies een gebruikersnaam om je account te voltooien.'}
+                    ? t(
+                        `Verbonden met ${pendingGoogleSetup.email}. Kies hoe anderen je zien.`,
+                        `Connected to ${pendingGoogleSetup.email}. Choose how others see you.`,
+                      )
+                    : t(
+                        'Kies een gebruikersnaam om je account te voltooien.',
+                        'Choose a username to complete your account.',
+                      )}
                 </p>
 
                 <input
@@ -542,8 +575,8 @@ export function NamePrompt({
                   maxLength={28}
                   autoFocus
                   autoComplete="username"
-                  aria-label="Gebruikersnaam"
-                  placeholder="Jouw gebruikersnaam"
+                  aria-label={t('Gebruikersnaam', 'Username')}
+                  placeholder={t('Jouw gebruikersnaam', 'Your username')}
                   className="w-full bg-black border border-neutral-800 focus:border-white rounded-2xl px-4 py-3.5 text-base text-white placeholder-neutral-600 outline-none transition-colors duration-150"
                 />
 
@@ -569,7 +602,7 @@ export function NamePrompt({
                   disabled={!canSubmitGoogleName}
                   className="mt-2 w-full min-h-[52px] rounded-2xl bg-white text-black text-base font-semibold hover:bg-neutral-200 disabled:bg-neutral-900 disabled:text-neutral-600 transition-colors duration-150"
                 >
-                  {isSubmitting ? 'Account voltooien...' : 'Doorgaan'}
+                  {isSubmitting ? t('Account voltooien...', 'Completing account...') : t('Doorgaan', 'Continue')}
                 </button>
 
                 <button
@@ -579,7 +612,7 @@ export function NamePrompt({
                   className="mt-3 min-h-[40px] inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-white transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Terug naar inloggen</span>
+                  <span>{t('Terug naar inloggen', 'Back to sign in')}</span>
                 </button>
               </motion.form>
             ) : pendingEmailChallenge ? (
@@ -611,10 +644,10 @@ export function NamePrompt({
                   id="name-prompt-title"
                   className="text-2xl sm:text-3xl font-bold tracking-tight text-white mb-2"
                 >
-                  Controleer je e-mail.
+                  {t('Controleer je e-mail.', 'Check your email.')}
                 </h2>
                 <p className="text-sm text-neutral-400 mb-6 leading-relaxed">
-                  We hebben een 6-cijferige code gestuurd naar{' '}
+                  {t('We hebben een 6-cijferige code gestuurd naar ', 'We sent a 6-digit code to ')}
                   <span className="text-white font-medium">{pendingEmailChallenge.maskedEmail}</span>.
                 </p>
 
@@ -636,7 +669,7 @@ export function NamePrompt({
                       onClearError();
                     }
                   }}
-                  aria-label="6-cijferige verificatiecode"
+                  aria-label={t('6-cijferige verificatiecode', '6-digit verification code')}
                   placeholder="000000"
                   className="w-full bg-black border border-neutral-800 focus:border-white rounded-2xl px-4 py-3.5 text-center text-xl font-semibold tracking-[0.4em] text-white placeholder-neutral-700 outline-none transition-colors duration-150 tabular-nums"
                 />
@@ -663,7 +696,9 @@ export function NamePrompt({
                   disabled={!canSubmitCode}
                   className="mt-2 w-full min-h-[52px] rounded-2xl bg-white text-black text-base font-semibold hover:bg-neutral-200 disabled:bg-neutral-900 disabled:text-neutral-600 transition-colors duration-150"
                 >
-                  {isSubmitting ? 'Controleren...' : 'Verifiëren en doorgaan'}
+                  {isSubmitting
+                    ? t('Controleren...', 'Verifying...')
+                    : t('Verifiëren en doorgaan', 'Verify and continue')}
                 </button>
 
                 <div className="mt-4 w-full flex flex-col items-center gap-2">
@@ -678,8 +713,11 @@ export function NamePrompt({
                     className="w-full min-h-[44px] rounded-2xl border border-neutral-800 bg-black text-neutral-300 hover:bg-neutral-900 hover:text-white disabled:text-neutral-600 disabled:hover:bg-black transition-colors text-xs font-medium tabular-nums"
                   >
                     {resendSecondsLeft > 0
-                      ? `Code opnieuw versturen (${resendSecondsLeft}s)`
-                      : 'Verificatiecode opnieuw versturen'}
+                      ? t(
+                          `Code opnieuw versturen (${resendSecondsLeft}s)`,
+                          `Resend code (${resendSecondsLeft}s)`,
+                        )
+                      : t('Verificatiecode opnieuw versturen', 'Resend verification code')}
                   </button>
 
                   <button
@@ -692,7 +730,7 @@ export function NamePrompt({
                     className="min-h-[40px] inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-white transition-colors"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Gegevens aanpassen</span>
+                    <span>{t('Gegevens aanpassen', 'Edit details')}</span>
                   </button>
                 </div>
               </motion.form>
@@ -724,10 +762,13 @@ export function NamePrompt({
                   id="name-prompt-title"
                   className="text-2xl sm:text-3xl font-bold tracking-tight text-white mb-2"
                 >
-                  Welkom bij Opentalk.
+                  {t('Welkom bij Opentalk.', 'Welcome to Opentalk.')}
                 </h2>
                 <p className="text-sm text-neutral-400 mb-8">
-                  Meld je aan met je Google-account om te beginnen.
+                  {t(
+                    'Meld je aan met je Google-account om te beginnen.',
+                    'Sign in with your Google account to get started.',
+                  )}
                 </p>
 
                 <div className="min-h-[24px] mb-3 flex items-center justify-center">
@@ -755,7 +796,9 @@ export function NamePrompt({
                 >
                   <GoogleGlyph />
                   <span>
-                    {isSubmitting ? 'Verbinden met Google...' : 'Inloggen met Google'}
+                    {isSubmitting
+                      ? t('Verbinden met Google...', 'Connecting to Google...')
+                      : t('Inloggen met Google', 'Sign in with Google')}
                   </span>
                 </button>
 
@@ -769,11 +812,32 @@ export function NamePrompt({
                   }}
                   className="mt-3 w-full min-h-[46px] rounded-2xl border border-neutral-800/80 bg-transparent text-neutral-400 hover:bg-neutral-900/80 hover:text-white disabled:opacity-50 transition-colors duration-150 text-sm font-medium px-4"
                 >
-                  Doorgaan zonder account
+                  {t('Doorgaan zonder account', 'Continue without account')}
                 </button>
 
-                <p className="mt-5 text-[11px] leading-relaxed text-neutral-500">
-                  Als je doorgaat, ga je akkoord met het{' '}
+                <div className="mt-5 inline-flex items-center gap-1 rounded-full border border-neutral-800 bg-black p-1">
+                  <button
+                    type="button"
+                    onClick={() => setLanguage('en')}
+                    className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors ${
+                      lang === 'en' ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    English
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLanguage('nl')}
+                    className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors ${
+                      lang === 'nl' ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    Nederlands
+                  </button>
+                </div>
+
+                <p className="mt-4 text-[11px] leading-relaxed text-neutral-500">
+                  {t('Als je doorgaat, ga je akkoord met het ', 'By continuing, you agree to the ')}
                   <a
                     href="/privacy"
                     onClick={(e) => {
@@ -784,9 +848,9 @@ export function NamePrompt({
                     }}
                     className="text-neutral-300 hover:text-white underline underline-offset-2 transition-colors"
                   >
-                    privacybeleid
-                  </a>{' '}
-                  en de{' '}
+                    {t('privacybeleid', 'Privacy Policy')}
+                  </a>
+                  {t(' en de ', ' and ')}
                   <a
                     href="/algemene-voorwaarden"
                     onClick={(e) => {
@@ -797,7 +861,7 @@ export function NamePrompt({
                     }}
                     className="text-neutral-300 hover:text-white underline underline-offset-2 transition-colors"
                   >
-                    algemene voorwaarden
+                    {t('algemene voorwaarden', 'Terms of Service')}
                   </a>
                   .
                 </p>

@@ -25,6 +25,7 @@ import {
   useState,
 } from 'react';
 import type {DmFreezeInfo} from '../hooks/useTalkChat.ts';
+import {tr, useLanguage} from '../i18n/index.tsx';
 import type {
   BadgeColor,
   ChatMessage,
@@ -50,10 +51,18 @@ import {UserAvatar} from './UserAvatar.tsx';
 import {getEffectiveBadgeColor, GuestBadge, VerifiedBadge} from './VerifiedBadge.tsx';
 import {VoiceRecorderBar} from './VoiceRecorderBar.tsx';
 
-const GUEST_MESSAGE_LIMIT_ERROR =
-  'Dagelijkse limiet bereikt: zonder account kun je maximaal 3 berichten per dag sturen. Log in voor onbeperkt chatten.';
-const GUEST_MEDIA_LOCK_ERROR =
-  'Zonder account kun je geen foto’s, video’s, audioberichten of bestanden versturen. Log in om media te delen.';
+function getGuestMessageLimitError(): string {
+  return tr(
+    'Dagelijkse limiet bereikt: zonder account kun je maximaal 3 berichten per dag sturen. Log in voor onbeperkt chatten.',
+    'Daily limit reached: without an account you can send up to 3 messages per day. Sign in for unlimited chat.',
+  );
+}
+function getGuestMediaLockError(): string {
+  return tr(
+    'Zonder account kun je geen foto’s, video’s, audioberichten of bestanden versturen. Log in om media te delen.',
+    'Without an account you cannot send photos, videos, voice messages, or files. Sign in to share media.',
+  );
+}
 
 interface ComposerProps {
   chatId?: string;
@@ -137,6 +146,7 @@ export function Composer({
   dmFreezeState = null,
   onUnblockPartner,
 }: ComposerProps) {
+  const {t} = useLanguage();
   const [dataSaverEnabled] = useDataSaver();
   const [text, setText] = useState('');
   const [cursorPos, setCursorPos] = useState(0);
@@ -317,13 +327,13 @@ export function Composer({
 
   const starterSuggestions = useMemo(
     () => [
-      'Hallo!',
-      'Hoe gaat het?',
+      t('Hallo!', 'Hello!'),
+      t('Hoe gaat het?', 'How are you?'),
       isGroupChat || !partnerName?.trim()
-        ? 'Hallo, iedereen'
-        : `Hallo, ${partnerName.trim()}`,
+        ? t('Hallo, iedereen', 'Hello, everyone')
+        : `${t('Hallo', 'Hello')}, ${partnerName.trim()}`,
     ],
-    [isGroupChat, partnerName],
+    [isGroupChat, partnerName, t],
   );
 
   const mergedRelevantMessages = useMemo(() => {
@@ -625,11 +635,11 @@ export function Composer({
 
     if (isGuest) {
       if (validQueued.length > 0) {
-        setLocalError(GUEST_MEDIA_LOCK_ERROR);
+        setLocalError(getGuestMediaLockError());
         return;
       }
       if (guestLimits && guestLimits.messagesUsed >= guestLimits.maxMessages) {
-        setLocalError(GUEST_MESSAGE_LIMIT_ERROR);
+        setLocalError(getGuestMessageLimitError());
         return;
       }
     }
@@ -656,7 +666,7 @@ export function Composer({
   const handleSendVoiceFile = (file: File) => {
     if (isGuest) {
       setIsRecordingAudio(false);
-      setLocalError(GUEST_MEDIA_LOCK_ERROR);
+      setLocalError(getGuestMediaLockError());
       return;
     }
     const flightOrigin = captureFlightOrigin();
@@ -777,7 +787,7 @@ export function Composer({
     if (pastedFiles.length > 0) {
       if (isGuest) {
         e.preventDefault();
-        setLocalError(GUEST_MEDIA_LOCK_ERROR);
+        setLocalError(getGuestMediaLockError());
         return;
       }
       onAddFiles(pastedFiles);
@@ -809,11 +819,14 @@ export function Composer({
         {!isChatFrozen && isGuest && guestLimits && (
           <div className="mb-1.5 px-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-neutral-100 tabular-nums drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
             <span>
-              Zonder account · nog {remainingGuestMessages}/{guestLimits.maxMessages} berichten · nog{' '}
+              {t('Zonder account', 'Guest mode')} · {t('nog', '')}{' '}
+              {remainingGuestMessages}/{guestLimits.maxMessages} {t('berichten', 'messages left')} ·{' '}
+              {t('nog', '')}{' '}
               {Math.floor((remainingGuestCallSeconds ?? 0) / 60)}:
-              {String((remainingGuestCallSeconds ?? 0) % 60).padStart(2, '0')} beltijd vandaag
+              {String((remainingGuestCallSeconds ?? 0) % 60).padStart(2, '0')}{' '}
+              {t('beltijd vandaag', 'call time left today')}
             </span>
-            <span className="text-neutral-200">Alleen tekst (geen media/audio)</span>
+            <span className="text-neutral-200">{t('Alleen tekst (geen media/audio)', 'Text only (no media/audio)')}</span>
           </div>
         )}
         <AnimatePresence>
@@ -833,7 +846,7 @@ export function Composer({
                   setLocalError(null);
                   onClearExternalError();
                 }}
-                aria-label="Foutmelding sluiten"
+                aria-label={t('Foutmelding sluiten', 'Dismiss error')}
                 className="min-h-[38px] min-w-[38px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-lg hover:bg-neutral-900 text-neutral-200 hover:text-white transition-colors duration-150 shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
@@ -926,7 +939,7 @@ export function Composer({
                       whileHover={{scale: 1.12}}
                       whileTap={{scale: 0.85}}
                       onClick={() => onRemoveQueuedMedia(item.localId)}
-                      aria-label={`${item.file.name} verwijderen`}
+                      aria-label={t(`${item.file.name} verwijderen`, `Remove ${item.file.name}`)}
                       className="absolute top-1 right-1 w-6 h-6 sm:w-5 sm:h-5 rounded-full bg-black/85 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors duration-150"
                     >
                       <X className="w-3 h-3" />
@@ -1007,12 +1020,18 @@ export function Composer({
               </span>
               <div className="min-w-0">
                 <p className="text-xs sm:text-sm font-medium text-white">
-                  Deze chat is bevroren
+                  {t('Deze chat is bevroren', 'This chat is frozen')}
                 </p>
                 <p className="text-[11px] sm:text-xs text-neutral-200">
                   {dmFreezeState.iBlocked
-                    ? `Je hebt ${dmFreezeState.partnerName} geblokkeerd. Deblokkeer om weer te chatten.`
-                    : `${dmFreezeState.partnerName} heeft je geblokkeerd. Jullie kunnen niet meer chatten tot de blokkade wordt opgeheven.`}
+                    ? t(
+                        `Je hebt ${dmFreezeState.partnerName} geblokkeerd. Deblokkeer om weer te chatten.`,
+                        `You blocked ${dmFreezeState.partnerName}. Unblock to chat again.`,
+                      )
+                    : t(
+                        `${dmFreezeState.partnerName} heeft je geblokkeerd. Jullie kunnen niet meer chatten tot de blokkade wordt opgeheven.`,
+                        `${dmFreezeState.partnerName} blocked you. You cannot chat until the block is lifted.`,
+                      )}
                 </p>
               </div>
             </div>
@@ -1036,7 +1055,7 @@ export function Composer({
                 }}
                 className="min-h-[38px] px-4 rounded-full bg-white text-black hover:bg-neutral-200 disabled:opacity-50 text-xs font-semibold transition-colors shrink-0"
               >
-                {isUnblockingPartner ? 'Bezig...' : 'Deblokkeren'}
+                {isUnblockingPartner ? t('Bezig...', 'Working...') : t('Deblokkeren', 'Unblock')}
               </button>
             )}
           </div>
@@ -1060,7 +1079,7 @@ export function Composer({
                 <motion.div
                   ref={mentionMenuRef}
                   role="listbox"
-                  aria-label="Gebruiker taggen"
+                  aria-label={t('Gebruiker taggen', 'Tag user')}
                   initial={{opacity: 0, y: 6, scale: 0.985}}
                   animate={{opacity: 1, y: 0, scale: 1}}
                   exit={{opacity: 0, y: 4, scale: 0.985}}
@@ -1069,7 +1088,7 @@ export function Composer({
                   className="absolute bottom-full left-0 right-0 mb-2.5 max-h-60 overflow-y-auto rounded-2xl border border-neutral-800 bg-neutral-950/95 backdrop-blur-md p-1.5 shadow-2xl z-30 flex flex-col gap-0.5"
                 >
                   <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                    Gebruiker taggen (@[naam])
+                    {t('Gebruiker taggen (@[naam])', 'Tag user (@[name])')}
                   </div>
                   {filteredMentionUsers.map((user, idx) => {
                     const isSelected =
@@ -1142,7 +1161,11 @@ export function Composer({
                 {isAttachMenuOpen && (
                   <motion.div
                     role="menu"
-                    aria-label={isGuest ? "Emoji's kiezen" : 'Bijlage kiezen'}
+                    aria-label={
+                      isGuest
+                        ? t("Emoji's kiezen", 'Choose emojis')
+                        : t('Bijlage kiezen', 'Choose attachment')
+                    }
                     initial={{opacity: 0, y: 8, scale: 0.975}}
                     animate={{opacity: 1, y: 0, scale: 1}}
                     exit={{opacity: 0, y: 6, scale: 0.975}}
@@ -1166,10 +1189,10 @@ export function Composer({
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-medium text-white leading-tight">
-                              Uit galerij kiezen
+                              {t('Uit galerij kiezen', 'Choose from gallery')}
                             </span>
                             <span className="block text-[11px] text-neutral-400 mt-0.5 truncate">
-                              Foto&apos;s, video&apos;s of bestanden
+                              {t("Foto's, video's of bestanden", 'Photos, videos, or files')}
                             </span>
                           </span>
                         </button>
@@ -1190,10 +1213,10 @@ export function Composer({
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block text-sm font-medium text-white leading-tight">
-                                Zelf opnemen
+                                {t('Zelf opnemen', 'Capture media')}
                               </span>
                               <span className="block text-[11px] text-neutral-400 mt-0.5 truncate">
-                                Foto of video maken
+                                {t('Foto of video maken', 'Take a photo or video')}
                               </span>
                             </span>
                           </button>
@@ -1215,10 +1238,10 @@ export function Composer({
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block text-sm font-medium text-white leading-tight">
-                                Sticker maken
+                                {t('Sticker maken', 'Create sticker')}
                               </span>
                               <span className="block text-[11px] text-neutral-400 mt-0.5 truncate">
-                                Achtergrond uitknippen
+                                {t('Achtergrond uitknippen', 'Cut out background')}
                               </span>
                             </span>
                           </button>
@@ -1240,10 +1263,10 @@ export function Composer({
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block text-sm font-medium text-white leading-tight">
-                                Foto genereren
+                                {t('Foto genereren', 'Generate image')}
                               </span>
                               <span className="block text-[11px] text-neutral-400 mt-0.5 truncate">
-                                Maak AI afbeeldingen
+                                {t('Maak AI afbeeldingen', 'Create AI images')}
                               </span>
                             </span>
                           </button>
@@ -1266,10 +1289,10 @@ export function Composer({
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-medium text-white leading-tight">
-                              Audiobericht
+                              {t('Audiobericht', 'Voice message')}
                             </span>
                             <span className="block text-[11px] text-neutral-400 mt-0.5 truncate">
-                              Stem opnemen en beluisteren
+                              {t('Stem opnemen en beluisteren', 'Record and preview voice')}
                             </span>
                           </span>
                         </button>
@@ -1291,10 +1314,10 @@ export function Composer({
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-medium text-white leading-tight">
-                              Emoji&apos;s
+                              {t("Emoji's", 'Emojis')}
                             </span>
                             <span className="block text-[11px] text-neutral-400 mt-0.5 truncate">
-                              Kies en verstuur emoji&apos;s
+                              {t("Kies en verstuur emoji's", 'Pick and send emojis')}
                             </span>
                           </span>
                         </button>
@@ -1316,7 +1339,7 @@ export function Composer({
                       >
                         {emojiMenuMode === 'quick' ? (
                           <QuickEmojiBar
-                            ariaLabel="Emoji kiezen"
+                            ariaLabel={t('Emoji kiezen', 'Choose emoji')}
                             onSelectEmoji={(emoji) => insertEmoji(emoji)}
                             onExpand={() => setEmojiMenuMode('full')}
                           />
@@ -1337,10 +1360,18 @@ export function Composer({
                       setEmojiMenuMode('closed');
                       setIsAttachMenuOpen((prev) => !prev);
                     }}
-                    aria-label={isGuest ? "Emoji's kiezen" : 'Bestand of camera kiezen'}
+                    aria-label={
+                      isGuest
+                        ? t("Emoji's kiezen", 'Choose emojis')
+                        : t('Bestand of camera kiezen', 'Choose file or camera')
+                    }
                     aria-expanded={isAttachMenuOpen}
                     aria-haspopup="menu"
-                    title={isGuest ? "Emoji's kiezen" : 'Bestand of camera kiezen'}
+                    title={
+                      isGuest
+                        ? t("Emoji's kiezen", 'Choose emojis')
+                        : t('Bestand of camera kiezen', 'Choose file or camera')
+                    }
                     className={`h-10 w-10 sm:h-[44px] sm:w-[44px] rounded-full flex items-center justify-center transition-colors duration-150 active:scale-95 ${
                       isAttachMenuOpen || emojiMenuMode !== 'closed'
                         ? 'bg-neutral-900 text-white'
@@ -1387,7 +1418,7 @@ export function Composer({
                                       : 'bg-neutral-900 text-neutral-400 hover:text-white'
                                   }`}
                                 >
-                                  {isManagingStickers ? 'Klaar' : 'Beheren'}
+                                  {isManagingStickers ? t('Klaar', 'Done') : t('Beheren', 'Manage')}
                                 </button>
                               )}
                               {onOpenStickerMaker && (
@@ -1400,7 +1431,7 @@ export function Composer({
                                   className="min-h-[38px] sm:min-h-[30px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-full bg-white text-black hover:bg-neutral-200 text-xs sm:text-[11px] font-semibold transition-colors flex items-center gap-1"
                                 >
                                   <Plus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
-                                  <span>Maken</span>
+                                  <span>{t('Maken', 'Create')}</span>
                                 </button>
                               )}
                             </div>
@@ -1410,7 +1441,7 @@ export function Composer({
                             <div className="py-5 px-3 text-center flex flex-col items-center gap-2.5">
                               <Sticker className="w-6 h-6 text-neutral-500" />
                               <p className="text-xs text-neutral-400">
-                                Je hebt nog geen stickers gemaakt.
+                                {t('Je hebt nog geen stickers gemaakt.', "You haven't created any stickers yet.")}
                               </p>
                               {onOpenStickerMaker && (
                                 <button
@@ -1421,7 +1452,7 @@ export function Composer({
                                   }}
                                   className="min-h-[42px] sm:min-h-[36px] px-4 rounded-full bg-white text-black hover:bg-neutral-200 text-xs font-semibold transition-colors"
                                 >
-                                  Eerste sticker maken
+                                  {t('Eerste sticker maken', 'Create first sticker')}
                                 </button>
                               )}
                             </div>
@@ -1447,13 +1478,13 @@ export function Composer({
                                     }}
                                     title={
                                       isManagingStickers
-                                        ? `${sticker.name} verwijderen`
-                                        : `${sticker.name} versturen`
+                                        ? t(`${sticker.name} verwijderen`, `Delete ${sticker.name}`)
+                                        : t(`${sticker.name} versturen`, `Send ${sticker.name}`)
                                     }
                                     aria-label={
                                       isManagingStickers
-                                        ? `Sticker ${sticker.name} verwijderen`
-                                        : `Sticker ${sticker.name} versturen`
+                                        ? t(`Sticker ${sticker.name} verwijderen`, `Delete sticker ${sticker.name}`)
+                                        : t(`Sticker ${sticker.name} versturen`, `Send sticker ${sticker.name}`)
                                     }
                                     className="w-full h-full rounded-xl bg-neutral-900/70 hover:bg-neutral-800/90 p-1.5 flex items-center justify-center transition-transform duration-100 active:scale-90"
                                   >
@@ -1470,8 +1501,8 @@ export function Composer({
                                         e.stopPropagation();
                                         onDeleteSticker(sticker.id);
                                       }}
-                                      aria-label={`Sticker ${sticker.name} verwijderen`}
-                                      title="Sticker verwijderen"
+                                      aria-label={t(`Sticker ${sticker.name} verwijderen`, `Delete sticker ${sticker.name}`)}
+                                      title={t('Sticker verwijderen', 'Delete sticker')}
                                       className={`absolute -top-1 -right-1 w-6 h-6 sm:w-5 sm:h-5 rounded-full bg-black border border-neutral-700 text-neutral-300 hover:text-white hover:bg-neutral-800 flex items-center justify-center transition-opacity ${
                                         isManagingStickers
                                           ? 'opacity-100'
@@ -1539,15 +1570,18 @@ export function Composer({
               onPaste={handlePaste}
               placeholder={
                 guestMessagesExhausted
-                  ? 'Daglimiet van 3 berichten bereikt — log in om door te chatten...'
-                  : 'Typ een bericht...'
+                  ? t(
+                      'Daglimiet van 3 berichten bereikt — log in om door te chatten...',
+                      'Daily limit of 3 messages reached — sign in to keep chatting...',
+                    )
+                  : t('Typ een bericht...', 'Type a message...')
               }
               maxLength={4000}
               enterKeyHint="send"
               autoCapitalize="sentences"
               autoCorrect="on"
               spellCheck
-              aria-label="Typ een bericht"
+              aria-label={t('Typ een bericht', 'Type a message')}
               className="flex-1 min-w-0 min-h-[40px] sm:min-h-[44px] max-h-32 sm:max-h-36 resize-none bg-transparent focus:outline-none py-[9px] sm:py-2.5 px-2.5 sm:px-2 text-base sm:text-[15px] leading-[22px] sm:leading-snug text-white placeholder-neutral-300"
             />
 
@@ -1562,8 +1596,8 @@ export function Composer({
                   whileTap={{scale: 0.9}}
                   transition={{duration: 0.14, ease: EASE_ARCHITECTURAL}}
                   onMouseDown={(e) => e.preventDefault()}
-                  aria-label="Verstuur bericht"
-                  title="Verstuur"
+                  aria-label={t('Verstuur bericht', 'Send message')}
+                  title={t('Verstuur', 'Send')}
                   className="h-10 w-10 sm:h-[44px] sm:w-[44px] rounded-full bg-white text-black hover:bg-neutral-200 flex items-center justify-center transition-colors duration-150 shrink-0 overflow-hidden"
                 >
                   <motion.span
@@ -1588,7 +1622,10 @@ export function Composer({
                   onClick={() => {
                     if (isGuest) {
                       setLocalError(
-                        'Zonder account kun je geen audioberichten versturen. Log in om spraak op te nemen.',
+                        t(
+                          'Zonder account kun je geen audioberichten versturen. Log in om spraak op te nemen.',
+                          'Without an account you cannot send voice messages. Sign in to record audio.',
+                        ),
                       );
                       return;
                     }
@@ -1600,13 +1637,15 @@ export function Composer({
                     setIsRecordingAudio(true);
                   }}
                   aria-label={
-                    isGuest ? 'Audiobericht vergrendeld zonder account' : 'Audiobericht opnemen'
+                    isGuest
+                      ? t('Audiobericht vergrendeld zonder account', 'Voice message locked without an account')
+                      : t('Audiobericht opnemen', 'Record voice message')
                   }
                   aria-disabled={isGuest}
                   title={
                     isGuest
-                      ? 'Log in om audioberichten te versturen'
-                      : 'Audiobericht opnemen'
+                      ? t('Log in om audioberichten te versturen', 'Sign in to send voice messages')
+                      : t('Audiobericht opnemen', 'Record voice message')
                   }
                   className={`h-10 w-10 sm:h-[44px] sm:w-[44px] rounded-full flex items-center justify-center transition-colors duration-150 shrink-0 ${
                     isGuest
@@ -1631,17 +1670,17 @@ export function Composer({
               }}
               aria-label={
                 isInThisChatCall
-                  ? 'Gesprek bekijken'
+                  ? t('Gesprek bekijken', 'View call')
                   : hasActiveCallInChat
-                    ? 'Deelnemen aan gesprek'
-                    : 'Bellen'
+                    ? t('Deelnemen aan gesprek', 'Join call')
+                    : t('Bellen', 'Call')
               }
               title={
                 isInThisChatCall
-                  ? 'Gesprek bekijken'
+                  ? t('Gesprek bekijken', 'View call')
                   : hasActiveCallInChat
-                    ? 'Deelnemen aan gesprek'
-                    : 'Bellen'
+                    ? t('Deelnemen aan gesprek', 'Join call')
+                    : t('Bellen', 'Call')
               }
               className={`h-[48px] w-[48px] sm:h-[56px] sm:w-[56px] rounded-full flex items-center justify-center transition-colors duration-150 active:scale-95 shrink-0 ${
                 isInThisChatCall || hasActiveCallInChat

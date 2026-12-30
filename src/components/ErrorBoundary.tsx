@@ -1,4 +1,5 @@
 import {Component, type ErrorInfo, type ReactNode} from 'react';
+import {tr} from '../i18n/index.tsx';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -18,7 +19,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
-      errorMessage: error.message || 'Er is een onverwachte fout opgetreden.',
+      errorMessage:
+        error.message ||
+        tr('Er is een onverwachte fout opgetreden.', 'An unexpected error occurred.'),
     };
   }
 
@@ -31,16 +34,22 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <div className="min-h-dvh w-full bg-black text-white flex items-center justify-center p-6">
           <div className="w-full max-w-md rounded-3xl border border-neutral-800 bg-neutral-950 p-7 text-center shadow-2xl space-y-4">
-            <h1 className="text-2xl font-bold tracking-tight">Er ging iets mis</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              {tr('Er ging iets mis', 'Something went wrong')}
+            </h1>
             <p className="text-xs text-neutral-400 break-words">
-              {this.state.errorMessage || 'Vernieuw de pagina om opnieuw te proberen.'}
+              {this.state.errorMessage ||
+                tr(
+                  'Vernieuw de pagina om opnieuw te proberen.',
+                  'Refresh the page to try again.',
+                )}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
               className="w-full min-h-[48px] rounded-2xl bg-white text-black text-sm font-semibold hover:bg-neutral-200 transition-colors"
             >
-              Opnieuw laden
+              {tr('Opnieuw laden', 'Reload')}
             </button>
           </div>
         </div>

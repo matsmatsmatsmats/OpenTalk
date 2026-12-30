@@ -2,6 +2,7 @@ import {Archive, FileText, Folder, Search} from 'lucide-react';
 import JSZip from 'jszip';
 import {useEffect, useMemo, useState} from 'react';
 import {formatFileSize, getFileExtension} from '../../utils/fileTypes.ts';
+import {tr, useLanguage} from '../../i18n/index.tsx';
 
 interface ArchiveViewerProps {
   url: string;
@@ -48,6 +49,7 @@ function parseTarBuffer(buffer: ArrayBuffer): ArchiveEntry[] {
 }
 
 export function ArchiveViewer({url, fileName}: ArchiveViewerProps) {
+  const {t} = useLanguage();
   const ext = getFileExtension(fileName || url);
   const [entries, setEntries] = useState<ArchiveEntry[]>([]);
   const [search, setSearch] = useState('');
@@ -62,12 +64,17 @@ export function ArchiveViewer({url, fileName}: ArchiveViewerProps) {
 
     const load = async () => {
       const res = await fetch(url);
-      if (!res.ok) throw new Error('Kon archief niet ophalen.');
+      if (!res.ok) throw new Error(tr('Kon archief niet ophalen.', 'Could not fetch archive.'));
       let buf = await res.arrayBuffer();
 
       if (ext === '.gz' || ext === '.tgz') {
         if (typeof DecompressionStream === 'undefined') {
-          throw new Error('Gzip-decompressie wordt niet ondersteund door deze browser.');
+          throw new Error(
+            tr(
+              'Gzip-decompressie wordt niet ondersteund door deze browser.',
+              'Gzip decompression is not supported by this browser.',
+            ),
+          );
         }
         const ds = new DecompressionStream('gzip');
         const decompressedStream = new Response(buf).body!.pipeThrough(ds);
@@ -84,14 +91,14 @@ export function ArchiveViewer({url, fileName}: ArchiveViewerProps) {
         if (!cancelled) {
           setEntries([
             {
-              path: fileName.replace(/\.gz$/i, '') || 'uitgepakt',
+              path: fileName.replace(/\.gz$/i, '') || tr('uitgepakt', 'extracted'),
               isDir: false,
               size: buf.byteLength,
               readText: async () => text,
             },
           ]);
           setPreviewEntry({
-            path: fileName.replace(/\.gz$/i, '') || 'uitgepakt',
+            path: fileName.replace(/\.gz$/i, '') || tr('uitgepakt', 'extracted'),
             text,
           });
           setStatus('ready');
@@ -131,7 +138,10 @@ export function ArchiveViewer({url, fileName}: ArchiveViewerProps) {
         setErrorMsg(
           err instanceof Error
             ? err.message
-            : 'Dit archiefformaat kon niet in de browser worden uitgepakt. Gebruik de downloadknop.',
+            : tr(
+                'Dit archiefformaat kon niet in de browser worden uitgepakt. Gebruik de downloadknop.',
+                'This archive format could not be extracted in the browser. Use the download button.',
+              ),
         );
         setStatus('error');
       }
@@ -159,7 +169,13 @@ export function ArchiveViewer({url, fileName}: ArchiveViewerProps) {
       const txt = await entry.readText();
       setPreviewEntry({path: entry.path, text: txt.slice(0, 120_000)});
     } catch {
-      setPreviewEntry({path: entry.path, text: '[Binair bestand — kan niet als tekst worden getoond]'});
+      setPreviewEntry({
+        path: entry.path,
+        text: t(
+          '[Binair bestand — kan niet als tekst worden getoond]',
+          '[Binary file — cannot be displayed as text]',
+        ),
+      });
     }
   };
 
@@ -174,7 +190,10 @@ export function ArchiveViewer({url, fileName}: ArchiveViewerProps) {
           <span className="text-xs font-medium text-neutral-200 truncate">{fileName}</span>
           {status === 'ready' && (
             <span className="text-[11px] text-neutral-500 tabular-nums shrink-0">
-              {entries.length} items · {formatFileSize(totalSize)} uitgepakt
+              {t(
+                `${entries.length} items · ${formatFileSize(totalSize)} uitgepakt`,
+                `${entries.length} items · ${formatFileSize(totalSize)} extracted`,
+              )}
             </span>
           )}
         </div>
@@ -184,7 +203,7 @@ export function ArchiveViewer({url, fileName}: ArchiveViewerProps) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Zoek in archief..."
+            placeholder={t('Zoek in archief...', 'Search archive...')}
             className="w-full bg-neutral-900 border border-neutral-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-neutral-500 outline-none"
           />
         </div>
@@ -194,7 +213,7 @@ export function ArchiveViewer({url, fileName}: ArchiveViewerProps) {
         <div className={`flex-1 overflow-auto divide-y divide-neutral-900/80 ${previewEntry ? 'md:border-r md:border-neutral-800' : ''}`}>
           {status === 'loading' ? (
             <div className="h-full flex items-center justify-center text-xs text-neutral-500">
-              Archief uitpakken...
+              {t('Archief uitpakken...', 'Extracting archive...')}
             </div>
           ) : status === 'error' ? (
             <div className="h-full flex items-center justify-center p-6 text-center text-xs text-neutral-400">
@@ -240,7 +259,7 @@ export function ArchiveViewer({url, fileName}: ArchiveViewerProps) {
                 onClick={() => setPreviewEntry(null)}
                 className="text-[11px] text-neutral-500 hover:text-white"
               >
-                Sluiten
+                {t('Sluiten', 'Close')}
               </button>
             </div>
             <pre className="flex-1 overflow-auto p-4 font-mono text-xs text-neutral-300 whitespace-pre-wrap break-all">

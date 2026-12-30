@@ -3,6 +3,7 @@ export const QUICK_REACT_EMOJIS = ['👍', '❤️', '😂', '😮', '😢'] as 
 export interface EmojiCategory {
   id: string;
   label: string;
+  labelEn: string;
   icon: string;
   emojis: string[];
 }
@@ -11,6 +12,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'smileys',
     label: 'Smileys',
+    labelEn: 'Smileys',
     icon: '😀',
     emojis: [
       '😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '🙃',
@@ -30,6 +32,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'people',
     label: 'Gebaren & harten',
+    labelEn: 'Gestures & hearts',
     icon: '👋',
     emojis: [
       '👍', '👎', '👌', '🤌', '🤏', '✌️', '🤞', '🫰', '🤟', '🤘',
@@ -46,6 +49,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'animals',
     label: 'Dieren & natuur',
+    labelEn: 'Animals & nature',
     icon: '🐶',
     emojis: [
       '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐻‍❄️', '🐨',
@@ -64,6 +68,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'food',
     label: 'Eten & drinken',
+    labelEn: 'Food & drink',
     icon: '🍕',
     emojis: [
       '🍏', '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐',
@@ -80,6 +85,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'activities',
     label: 'Activiteiten',
+    labelEn: 'Activities',
     icon: '⚽',
     emojis: [
       '⚽', '🏀', '🏈', '⚾', '🥎', '🎾', '🏐', '🏉', '🥏', '🎱',
@@ -94,6 +100,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'travel',
     label: 'Reizen & plekken',
+    labelEn: 'Travel & places',
     icon: '🚗',
     emojis: [
       '🚗', '🚕', '🚙', '🚌', '🚎', '🏎️', '🚓', '🚑', '🚒', '🚐',
@@ -107,6 +114,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'objects',
     label: 'Voorwerpen & symbolen',
+    labelEn: 'Objects & symbols',
     icon: '💡',
     emojis: [
       '⌚', '📱', '💻', '⌨️', '🖥️', '🖨️', '🖱️', '🕹️', '💾', '💿',
@@ -128,45 +136,47 @@ EMOJI_CATEGORIES.forEach((cat) => {
 });
 
 const EMOJI_KEYWORDS: Record<string, string> = {
-  '👍': 'duim goed top like ok ja prima',
-  '👎': 'duim omlaag slecht nee dislike',
-  '❤️': 'hart liefde rood love hartje',
-  '😂': 'lach lachen huilen lol grappig haha',
-  '🤣': 'lach lol grappig rollen haha',
-  '😮': 'oh wow verbaasd verrast omg',
-  '😢': 'huilen verdrietig traan sad',
-  '😭': 'huilen keihard verdrietig',
-  '😡': 'boos kwaad angry',
-  '🥰': 'liefde hartjes verliefd',
-  '😍': 'verliefd hartjes mooi',
-  '🔥': 'vuur fire vet cool lit',
-  '✨': 'sterren sparkle nieuw glans',
-  '🎉': 'feest party hoera gefeliciteerd',
-  '🙏': 'bedankt dankjewel please bidden',
-  '👏': 'klappen applaus goedzo bravo',
-  '💪': 'sterk spierballen kracht',
-  '👀': 'ogen kijken zien',
-  '🤔': 'denken vraag hmm',
-  '😎': 'cool zonnebril baas',
-  '🥳': 'feest jarig party',
-  '🤩': 'sterren wow geweldig',
-  '💯': 'honderd procent perfect',
-  '✅': 'check klaar ja goed',
-  '❌': 'nee fout kruis',
-  '💀': 'dood schedel lol',
-  '🤝': 'hand deal afgesproken',
-  '🫶': 'hart handen liefde',
-  '🇳🇱': 'nederland vlag nl',
-  '🇧🇪': 'belgie vlag be',
-  '⚽': 'voetbal sport',
-  '🍕': 'pizza eten',
-  '☕': 'koffie drinken',
-  '🐶': 'hond dier',
-  '🐱': 'kat poes dier',
-  '🚀': 'raket snel ruimte',
-  '💡': 'idee lamp',
-  '🎵': 'muziek lied',
-  '❓': 'vraagteken vraag',
+  '👍': 'duim goed top like ok ja prima thumbs up yes good',
+  '👎': 'duim omlaag slecht nee dislike thumbs down no bad',
+  '❤️': 'hart liefde rood love hartje heart red',
+  '😂': 'lach lachen huilen lol grappig haha laugh crying funny joy',
+  '🤣': 'lach lol grappig rollen haha rofl laughing funny',
+  '😮': 'oh wow verbaasd verrast omg surprised shocked',
+  '😢': 'huilen verdrietig traan sad cry tear',
+  '😭': 'huilen keihard verdrietig sob crying sad',
+  '😡': 'boos kwaad angry mad rage',
+  '🥰': 'liefde hartjes verliefd love hearts smiling',
+  '😍': 'verliefd hartjes mooi love heart eyes',
+  '🔥': 'vuur fire vet cool lit flame',
+  '✨': 'sterren sparkle nieuw glans sparkles magic new',
+  '🎉': 'feest party hoera gefeliciteerd celebrate confetti congrats',
+  '🙏': 'bedankt dankjewel please bidden thanks thank you pray',
+  '👏': 'klappen applaus goedzo bravo clap applause',
+  '💪': 'sterk spierballen kracht strong muscle power',
+  '👀': 'ogen kijken zien eyes look see',
+  '🤔': 'denken vraag hmm thinking question wonder',
+  '😎': 'cool zonnebril baas sunglasses boss',
+  '🥳': 'feest jarig party birthday celebrate',
+  '🤩': 'sterren wow geweldig star struck amazed awesome',
+  '💯': 'honderd procent perfect hundred score',
+  '✅': 'check klaar ja goed done yes checkmark',
+  '❌': 'nee fout kruis no wrong cross x',
+  '💀': 'dood schedel lol dead skull',
+  '🤝': 'hand deal afgesproken handshake agree',
+  '🫶': 'hart handen liefde heart hands love',
+  '🇳🇱': 'nederland vlag nl netherlands dutch flag',
+  '🇧🇪': 'belgie vlag be belgium flag',
+  '🇺🇸': 'amerika verenigde staten vlag usa united states flag',
+  '🇬🇧': 'engeland verenigd koninkrijk vlag uk british flag',
+  '⚽': 'voetbal sport football soccer',
+  '🍕': 'pizza eten food',
+  '☕': 'koffie drinken coffee drink',
+  '🐶': 'hond dier dog animal puppy',
+  '🐱': 'kat poes dier cat animal kitty',
+  '🚀': 'raket snel ruimte rocket fast space launch',
+  '💡': 'idee lamp idea bulb light',
+  '🎵': 'muziek lied music song note',
+  '❓': 'vraagteken vraag question mark',
 };
 
 export function filterEmojis(query: string): string[] {
@@ -177,7 +187,8 @@ export function filterEmojis(query: string): string[] {
   const seen = new Set<string>();
   const matches: string[] = [];
   for (const cat of EMOJI_CATEGORIES) {
-    const catMatches = cat.label.toLowerCase().includes(q);
+    const catMatches =
+      cat.label.toLowerCase().includes(q) || cat.labelEn.toLowerCase().includes(q);
     for (const emoji of cat.emojis) {
       if (seen.has(emoji)) {
         continue;

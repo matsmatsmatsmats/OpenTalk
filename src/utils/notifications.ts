@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useState} from 'react';
 import type {ChatMessage} from '../types.ts';
+import {tr} from '../i18n/index.tsx';
 
 const NOTIF_ENABLED_KEY = 'talk_notifications_enabled';
 const NOTIF_ASKED_KEY = 'talk_notifications_asked';
@@ -142,7 +143,9 @@ export async function requestNotificationPermission(): Promise<BrowserNotificati
 
 export function formatMessageNotificationBody(message: ChatMessage): string {
   if (message.callEvent) {
-    return message.callEvent.hasVideo ? 'Videogesprek gestart' : 'Spraakoproep gestart';
+    return message.callEvent.hasVideo
+      ? tr('Videogesprek gestart', 'Video call started')
+      : tr('Spraakoproep gestart', 'Voice call started');
   }
   const trimmed = message.text.trim();
   if (trimmed.length > 0) {
@@ -155,18 +158,26 @@ export function formatMessageNotificationBody(message: ChatMessage): string {
     const hasImage = message.attachments.some((a) => a.kind === 'image');
     const hasAudio = message.attachments.some((a) => a.kind === 'audio');
     if (hasVideo && !hasImage && !hasAudio) {
-      return count === 1 ? 'Video gestuurd' : `${count} video's gestuurd`;
+      return count === 1
+        ? tr('Video gestuurd', 'Sent a video')
+        : tr(`${count} video's gestuurd`, `Sent ${count} videos`);
     }
     if (hasImage && !hasVideo && !hasAudio) {
-      return count === 1 ? 'Foto gestuurd' : `${count} foto's gestuurd`;
+      return count === 1
+        ? tr('Foto gestuurd', 'Sent a photo')
+        : tr(`${count} foto's gestuurd`, `Sent ${count} photos`);
     }
     if (hasAudio && !hasVideo && !hasImage) {
-      return count === 1 ? 'Audiobericht gestuurd' : `${count} audioberichten gestuurd`;
+      return count === 1
+        ? tr('Audiobericht gestuurd', 'Sent a voice message')
+        : tr(`${count} audioberichten gestuurd`, `Sent ${count} voice messages`);
     }
-    return count === 1 ? 'Bestand gestuurd' : `${count} bestanden gestuurd`;
+    return count === 1
+      ? tr('Bestand gestuurd', 'Sent a file')
+      : tr(`${count} bestanden gestuurd`, `Sent ${count} files`);
   }
 
-  return 'Nieuw bericht';
+  return tr('Nieuw bericht', 'New message');
 }
 
 export interface BrowserNotificationOptions {
@@ -186,7 +197,9 @@ export function showMessageBrowserNotification(
   }
 
   const rawSender = message.senderName?.trim() || 'Opentalk';
-  const sender = message.senderGuest ? `${rawSender} (niet ingelogd)` : rawSender;
+  const sender = message.senderGuest
+    ? `${rawSender} (${tr('niet ingelogd', 'guest')})`
+    : rawSender;
   const chatTitle = options?.chatTitle?.trim();
   const title =
     chatTitle && chatTitle.toLowerCase() !== rawSender.toLowerCase()
@@ -227,7 +240,7 @@ export function showNotificationsEnabledConfirmation(): void {
   }
   try {
     const notification = new Notification('Opentalk', {
-      body: 'Browsermeldingen staan aan.',
+      body: tr('Browsermeldingen staan aan.', 'Browser notifications are enabled.'),
       tag: 'talk-notifications-enabled',
       icon: '/favicon.ico',
     });
@@ -259,16 +272,19 @@ export function showCallBrowserNotification(options: {
   }
 
   const callerLabel = options.callerGuest
-    ? `${options.callerName} (niet ingelogd)`
+    ? `${options.callerName} (${tr('niet ingelogd', 'guest')})`
     : options.callerName;
   const title =
     options.isGroup && options.chatTitle
-      ? `${callerLabel} belt in ${options.chatTitle}`
-      : `${callerLabel} belt`;
+      ? tr(
+          `${callerLabel} belt in ${options.chatTitle}`,
+          `${callerLabel} is calling in ${options.chatTitle}`,
+        )
+      : tr(`${callerLabel} belt`, `${callerLabel} is calling`);
 
   try {
     const notification = new Notification(title, {
-      body: 'Inkomend gesprek · Klik om te openen',
+      body: tr('Inkomend gesprek · Klik om te openen', 'Incoming call · Click to open'),
       tag: `talk-call-${Date.now()}`,
       icon: '/favicon.ico',
     });

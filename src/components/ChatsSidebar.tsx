@@ -2,6 +2,7 @@ import {Check, Lock, LogOut, PanelLeftClose, Phone, Plus, Settings, Trash2, User
 import {AnimatePresence, motion} from 'motion/react';
 import {useEffect, useState} from 'react';
 import type {DmFreezeInfo} from '../hooks/useTalkChat.ts';
+import {tr, useLanguage} from '../i18n/index.tsx';
 import type {ActiveCallRoom, BadgeColor, ChatConversation} from '../types.ts';
 import {optimizeMediaUrl, useDataSaver} from '../utils/dataSaver.ts';
 import {
@@ -23,7 +24,10 @@ export function isChatGroup(chat: ChatConversation): boolean {
 
 export function getChatDisplayName(chat: ChatConversation, currentSenderName: string): string {
   if (chat.type === 'public') {
-    return chat.name || 'De publieke groepschat';
+    if (!chat.name || chat.name === 'De publieke groepschat') {
+      return tr('De publieke groepschat', 'Public group chat');
+    }
+    return chat.name;
   }
   if (chat.hasCustomName && chat.name.trim()) {
     return chat.name.trim();
@@ -119,6 +123,7 @@ export function ChatsSidebar({
   isOpenDesktop = true,
   onCloseDesktop,
 }: ChatsSidebarProps) {
+  const {t} = useLanguage();
   const [publicChatNotifsEnabled] = usePublicChatNotifications();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -191,8 +196,8 @@ export function ChatsSidebar({
                   onCloseMobile();
                   onOpenCreateChat();
                 }}
-                aria-label="Nieuwe chat toevoegen"
-                title="Nieuwe chat toevoegen"
+                aria-label={t('Nieuwe chat toevoegen', 'New chat')}
+                title={t('Nieuwe chat toevoegen', 'New chat')}
                 className="w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
               >
                 <Plus className="w-5 h-5" />
@@ -202,8 +207,8 @@ export function ChatsSidebar({
                   type="button"
                   onClick={onCloseDesktop}
                   className="hidden md:flex w-9 h-9 items-center justify-center rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
-                  aria-label="Zijbalk sluiten"
-                  title="Zijbalk sluiten"
+                  aria-label={t('Zijbalk sluiten', 'Close sidebar')}
+                  title={t('Zijbalk sluiten', 'Close sidebar')}
                 >
                   <PanelLeftClose className="w-4.5 h-4.5" />
                 </button>
@@ -212,7 +217,7 @@ export function ChatsSidebar({
                 type="button"
                 onClick={onCloseMobile}
                 className="w-11 h-11 -mr-1.5 flex items-center justify-center rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors md:hidden"
-                aria-label="Sluiten"
+                aria-label={t('Sluiten', 'Close')}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -280,7 +285,10 @@ export function ChatsSidebar({
                           )}
                           {unreadCount > 0 && !isActive && (
                             <span
-                              aria-label={`${unreadCount} ongelezen meldingen`}
+                              aria-label={t(
+                                `${unreadCount} ongelezen meldingen`,
+                                `${unreadCount} unread messages`,
+                              )}
                               className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold inline-flex items-center justify-center tabular-nums shrink-0"
                             >
                               {unreadCount > 99 ? '99+' : unreadCount}
@@ -304,7 +312,7 @@ export function ChatsSidebar({
                                 className="inline-flex items-center gap-1 text-amber-400/90 font-medium truncate"
                               >
                                 <Lock className="w-3 h-3 shrink-0" />
-                                <span className="truncate">Bevroren</span>
+                                <span className="truncate">{t('Bevroren', 'Frozen')}</span>
                               </motion.span>
                             );
                           }
@@ -312,8 +320,11 @@ export function ChatsSidebar({
                           if (typingNames.length > 0) {
                             const label =
                               typingNames.length === 1
-                                ? `${typingNames[0]} typt...`
-                                : `${typingNames.length} mensen typen...`;
+                                ? t(`${typingNames[0]} typt...`, `${typingNames[0]} is typing...`)
+                                : t(
+                                    `${typingNames.length} mensen typen...`,
+                                    `${typingNames.length} people typing...`,
+                                  );
                             return (
                               <motion.span
                                 key="typing-status"
@@ -328,10 +339,10 @@ export function ChatsSidebar({
                             );
                           }
                           const staticLabel = isPublic
-                            ? 'Openbare chat'
+                            ? t('Openbare chat', 'Public chat')
                             : isMultiGroup
-                              ? `Groepschat · ${totalMembers} leden`
-                              : 'Privéchat';
+                              ? t(`Groepschat · ${totalMembers} leden`, `Group chat · ${totalMembers} members`)
+                              : t('Privéchat', 'Private chat');
                           return (
                             <motion.span
                               key="static-status"
@@ -353,7 +364,7 @@ export function ChatsSidebar({
                     !frozenDmByChatId[chat.id]?.isFrozen &&
                     !isConfirming && (
                     <span
-                      title="Actief gesprek"
+                      title={t('Actief gesprek', 'Active call')}
                       className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0"
                     >
                       <Phone className="w-3.5 h-3.5" />
@@ -380,8 +391,8 @@ export function ChatsSidebar({
                               e.stopPropagation();
                               void handleConfirmDelete(chat.id);
                             }}
-                            aria-label="Verwijderen bevestigen"
-                            title="Bevestigen"
+                            aria-label={t('Verwijderen bevestigen', 'Confirm delete')}
+                            title={t('Bevestigen', 'Confirm')}
                             className="w-9 h-9 md:w-7 md:h-7 rounded-lg bg-white text-black hover:bg-neutral-200 flex items-center justify-center transition-colors disabled:opacity-50"
                           >
                             <Check className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -393,8 +404,8 @@ export function ChatsSidebar({
                               e.stopPropagation();
                               setConfirmDeleteId(null);
                             }}
-                            aria-label="Annuleren"
-                            title="Annuleren"
+                            aria-label={t('Annuleren', 'Cancel')}
+                            title={t('Annuleren', 'Cancel')}
                             className="w-9 h-9 md:w-7 md:h-7 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 flex items-center justify-center transition-colors"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -412,8 +423,8 @@ export function ChatsSidebar({
                             e.stopPropagation();
                             setConfirmDeleteId(chat.id);
                           }}
-                          aria-label={`${displayName} verwijderen`}
-                          title="Chat verwijderen"
+                          aria-label={t(`${displayName} verwijderen`, `Delete ${displayName}`)}
+                          title={t('Chat verwijderen', 'Delete chat')}
                           className="w-9 h-9 md:w-7 md:h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:text-white hover:bg-neutral-800 transition-all opacity-100 md:opacity-0 md:group-hover/chat:opacity-100 focus:opacity-100"
                         >
                           <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
@@ -434,14 +445,16 @@ export function ChatsSidebar({
               onCloseMobile();
               onOpenProfileSettings();
             }}
-            aria-label="Instellingen"
-            title="Instellingen"
+            aria-label={t('Instellingen', 'Settings')}
+            title={t('Instellingen', 'Settings')}
             className="flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 rounded-2xl text-sm text-neutral-300 hover:text-white hover:bg-neutral-900 transition-colors"
           >
             <UserAvatar name={currentSenderName || '?'} avatarUrl={myAvatarUrl} size="sm" />
             <div className="flex-1 min-w-0 text-left">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="font-medium truncate">{currentSenderName || 'Niet ingelogd'}</span>
+                <span className="font-medium truncate">
+                  {currentSenderName || t('Niet ingelogd', 'Not signed in')}
+                </span>
                 <GuestBadge isGuest={isGuest} />
                 {currentSenderName && !isGuest && (
                   <VerifiedBadge
@@ -450,7 +463,7 @@ export function ChatsSidebar({
                   />
                 )}
               </div>
-              <div className="text-[11px] text-neutral-500 truncate">Instellingen</div>
+              <div className="text-[11px] text-neutral-500 truncate">{t('Instellingen', 'Settings')}</div>
             </div>
             <Settings className="w-4 h-4 text-neutral-400 shrink-0" />
           </button>
@@ -462,8 +475,16 @@ export function ChatsSidebar({
                 onCloseMobile();
                 onLogout();
               }}
-              aria-label={isGuest ? 'Inloggen of account maken' : 'Uitloggen'}
-              title={isGuest ? 'Inloggen of account maken' : 'Uitloggen'}
+              aria-label={
+                isGuest
+                  ? t('Inloggen of account maken', 'Sign in or create account')
+                  : t('Uitloggen', 'Sign out')
+              }
+              title={
+                isGuest
+                  ? t('Inloggen of account maken', 'Sign in or create account')
+                  : t('Uitloggen', 'Sign out')
+              }
               className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center p-2.5 rounded-2xl text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4" />

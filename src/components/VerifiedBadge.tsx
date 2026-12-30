@@ -1,9 +1,11 @@
 import {Check} from 'lucide-react';
+import {useLanguage} from '../i18n/index.tsx';
 import type {BadgeColor} from '../types.ts';
 
 export const BADGE_COLOR_OPTIONS: ReadonlyArray<{
   value: BadgeColor;
   label: string;
+  labelEn: string;
   bgClass: string;
   textClass: string;
   ringClass: string;
@@ -11,6 +13,7 @@ export const BADGE_COLOR_OPTIONS: ReadonlyArray<{
   {
     value: 'blue',
     label: 'Blauw',
+    labelEn: 'Blue',
     bgClass: 'bg-blue-500',
     textClass: 'text-white',
     ringClass: 'ring-blue-400',
@@ -18,6 +21,7 @@ export const BADGE_COLOR_OPTIONS: ReadonlyArray<{
   {
     value: 'red',
     label: 'Rood',
+    labelEn: 'Red',
     bgClass: 'bg-red-500',
     textClass: 'text-white',
     ringClass: 'ring-red-400',
@@ -25,6 +29,7 @@ export const BADGE_COLOR_OPTIONS: ReadonlyArray<{
   {
     value: 'emerald',
     label: 'Groen',
+    labelEn: 'Green',
     bgClass: 'bg-emerald-500',
     textClass: 'text-white',
     ringClass: 'ring-emerald-400',
@@ -32,6 +37,7 @@ export const BADGE_COLOR_OPTIONS: ReadonlyArray<{
   {
     value: 'amber',
     label: 'Goud',
+    labelEn: 'Gold',
     bgClass: 'bg-amber-400',
     textClass: 'text-black',
     ringClass: 'ring-amber-300',
@@ -39,6 +45,7 @@ export const BADGE_COLOR_OPTIONS: ReadonlyArray<{
   {
     value: 'purple',
     label: 'Paars',
+    labelEn: 'Purple',
     bgClass: 'bg-purple-500',
     textClass: 'text-white',
     ringClass: 'ring-purple-400',
@@ -46,6 +53,7 @@ export const BADGE_COLOR_OPTIONS: ReadonlyArray<{
   {
     value: 'pink',
     label: 'Roze',
+    labelEn: 'Pink',
     bgClass: 'bg-pink-500',
     textClass: 'text-white',
     ringClass: 'ring-pink-400',
@@ -53,6 +61,7 @@ export const BADGE_COLOR_OPTIONS: ReadonlyArray<{
   {
     value: 'cyan',
     label: 'Cyaan',
+    labelEn: 'Cyan',
     bgClass: 'bg-cyan-400',
     textClass: 'text-black',
     ringClass: 'ring-cyan-300',
@@ -60,6 +69,7 @@ export const BADGE_COLOR_OPTIONS: ReadonlyArray<{
   {
     value: 'white',
     label: 'Wit',
+    labelEn: 'White',
     bgClass: 'bg-white',
     textClass: 'text-black',
     ringClass: 'ring-neutral-300',
@@ -101,6 +111,7 @@ interface VerifiedBadgeProps {
 }
 
 export function VerifiedBadge({color, size = 'sm', className = ''}: VerifiedBadgeProps) {
+  const {t} = useLanguage();
   if (!color) {
     return null;
   }
@@ -118,10 +129,11 @@ export function VerifiedBadge({color, size = 'sm', className = ''}: VerifiedBadg
         ? 'w-2.5 h-2.5'
         : 'w-2 h-2';
 
+  const label = t('Geverifieerd account', 'Verified account');
   return (
     <span
-      title="Geverifieerd account"
-      aria-label="Geverifieerd account"
+      title={label}
+      aria-label={label}
       className={`inline-flex items-center justify-center rounded-full shrink-0 select-none ${sizeClass} ${style.bgClass} ${style.textClass} ${className}`}
     >
       <Check className={`${iconClass} stroke-[3.25]`} />
@@ -130,6 +142,7 @@ export function VerifiedBadge({color, size = 'sm', className = ''}: VerifiedBadg
 }
 
 export function GuestBadge({isGuest, className = ''}: {isGuest?: boolean; className?: string}) {
+  const {t} = useLanguage();
   if (!isGuest) {
     return null;
   }
@@ -137,7 +150,7 @@ export function GuestBadge({isGuest, className = ''}: {isGuest?: boolean; classN
     <span
       className={`text-[11px] font-normal text-neutral-500 shrink-0 whitespace-nowrap select-none ${className}`}
     >
-      niet ingelogd
+      {t('niet ingelogd', 'not signed in')}
     </span>
   );
 }

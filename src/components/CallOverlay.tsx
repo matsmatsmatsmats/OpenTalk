@@ -27,6 +27,7 @@ import {
 import {AnimatePresence, motion} from 'motion/react';
 import {useEffect, useRef, useState} from 'react';
 import type {IncomingCallEvent} from '../hooks/useTalkChat.ts';
+import {tr, useLanguage} from '../i18n/index.tsx';
 import type {
   ActiveCallRoom,
   BadgeColor,
@@ -475,7 +476,7 @@ function ParticipantTile({
             compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
           } font-medium text-white max-w-full`}
         >
-          <span className="truncate">{isLocal ? `${name} (jij)` : name}</span>
+          <span className="truncate">{isLocal ? `${name} (${tr('jij', 'you')})` : name}</span>
           <GuestBadge isGuest={isGuest} className="!text-neutral-400" />
           {!isGuest && <VerifiedBadge color={badgeColor} size="xs" />}
           {!audioEnabled && <MicOff className="w-3.5 h-3.5 text-red-400 shrink-0" />}
@@ -529,7 +530,7 @@ function ScreenShareTile({
       <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-black/75 backdrop-blur-md px-3 py-1.5 text-xs font-medium text-white max-w-full border border-white/10">
           <ScreenShare className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-          <span className="truncate">{isLocal ? 'Jouw scherm' : `${name} · Scherm`}</span>
+          <span className="truncate">{isLocal ? tr('Jouw scherm', 'Your screen') : `${name} · ${tr('Scherm', 'Screen')}`}</span>
           {!isLocal && (
             <>
               <GuestBadge isGuest={isGuest} className="!text-neutral-400" />
@@ -805,6 +806,7 @@ export function CallOverlay({
   onAcceptIncoming,
   onDeclineIncoming,
 }: CallOverlayProps) {
+  const {t} = useLanguage();
   const [dataSaverEnabled] = useDataSaver();
   const activeSpeakerId = useActiveSpeaker(localStream, remoteStreams, isAudioEnabled);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -935,7 +937,7 @@ export function CallOverlay({
   ) {
     activeScreenTiles.push({
       key: 'local-screen',
-      name: senderName || 'Jij',
+      name: senderName || t('Jij', 'You'),
       stream: localScreenStream,
       isLocal: true,
       badgeColor: isGuest ? null : getEffectiveBadgeColor(senderName, verifiedBadges),
@@ -1022,10 +1024,10 @@ export function CallOverlay({
                         />
                       );
                     })()}
-                    <span className="shrink-0">belt</span>
+                    <span className="shrink-0">{t('belt', 'is calling')}</span>
                   </p>
                   <p className="text-xs text-neutral-400 truncate">
-                    {incomingCall.isGroup ? incomingCall.chatTitle : 'Privégesprek'}
+                    {incomingCall.isGroup ? incomingCall.chatTitle : t('Privégesprek', 'Private call')}
                   </p>
                 </div>
               </div>
@@ -1037,7 +1039,7 @@ export function CallOverlay({
                   className="flex-1 min-h-[44px] rounded-full bg-red-500/90 hover:bg-red-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <PhoneOff className="w-4 h-4" />
-                  <span>Weigeren</span>
+                  <span>{t('Weigeren', 'Decline')}</span>
                 </button>
                 <button
                   type="button"
@@ -1045,7 +1047,7 @@ export function CallOverlay({
                   className="flex-1 min-h-[44px] rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <Phone className="w-4 h-4" />
-                  <span>Opnemen</span>
+                  <span>{t('Opnemen', 'Accept')}</span>
                 </button>
               </div>
             </div>
@@ -1078,8 +1080,8 @@ export function CallOverlay({
                   </span>
                   <span className="block text-[11px] text-neutral-400 tabular-nums">
                     {remoteParticipants.length === 0
-                      ? 'Bellen...'
-                      : `${totalCount} in gesprek · ${formatCallDuration(activeCallRoom?.startedAt, nowMs)}`}
+                      ? t('Bellen...', 'Calling...')
+                      : `${totalCount} ${t('in gesprek', 'in call')} · ${formatCallDuration(activeCallRoom?.startedAt, nowMs)}`}
                     {guestRemainingLabel !== null && (
                       <span
                         className={
@@ -1088,7 +1090,7 @@ export function CallOverlay({
                             : ''
                         }
                       >
-                        {` · nog ${guestRemainingLabel}/dag`}
+                        {t(` · nog ${guestRemainingLabel}/dag`, ` · ${guestRemainingLabel}/day left`)}
                       </span>
                     )}
                   </span>
@@ -1099,8 +1101,16 @@ export function CallOverlay({
                 <button
                   type="button"
                   onClick={onToggleAudio}
-                  aria-label={isAudioEnabled ? 'Microfoon dempen' : 'Microfoon aanzetten'}
-                  title={isAudioEnabled ? 'Microfoon dempen' : 'Microfoon aanzetten'}
+                  aria-label={
+                    isAudioEnabled
+                      ? t('Microfoon dempen', 'Mute microphone')
+                      : t('Microfoon aanzetten', 'Unmute microphone')
+                  }
+                  title={
+                    isAudioEnabled
+                      ? t('Microfoon dempen', 'Mute microphone')
+                      : t('Microfoon aanzetten', 'Unmute microphone')
+                  }
                   className={`min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center transition-colors ${
                     isAudioEnabled
                       ? 'bg-neutral-800 text-white hover:bg-neutral-700'
@@ -1112,8 +1122,16 @@ export function CallOverlay({
                 <button
                   type="button"
                   onClick={onToggleVideo}
-                  aria-label={isVideoEnabled ? 'Videobeeld uitzetten' : 'Videobeeld aanzetten'}
-                  title={isVideoEnabled ? 'Videobeeld uitzetten' : 'Videobeeld aanzetten'}
+                  aria-label={
+                    isVideoEnabled
+                      ? t('Videobeeld uitzetten', 'Turn off camera')
+                      : t('Videobeeld aanzetten', 'Turn on camera')
+                  }
+                  title={
+                    isVideoEnabled
+                      ? t('Videobeeld uitzetten', 'Turn off camera')
+                      : t('Videobeeld aanzetten', 'Turn on camera')
+                  }
                   className={`min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center transition-colors ${
                     isVideoEnabled
                       ? 'bg-white text-black hover:bg-neutral-200'
@@ -1125,8 +1143,16 @@ export function CallOverlay({
                 <button
                   type="button"
                   onClick={onToggleScreenShare}
-                  aria-label={isScreenSharing ? 'Scherm delen stoppen' : 'Scherm delen'}
-                  title={isScreenSharing ? 'Scherm delen stoppen' : 'Scherm delen'}
+                  aria-label={
+                    isScreenSharing
+                      ? t('Scherm delen stoppen', 'Stop sharing screen')
+                      : t('Scherm delen', 'Share screen')
+                  }
+                  title={
+                    isScreenSharing
+                      ? t('Scherm delen stoppen', 'Stop sharing screen')
+                      : t('Scherm delen', 'Share screen')
+                  }
                   className={`min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center transition-colors ${
                     isScreenSharing
                       ? 'bg-blue-500 text-white hover:bg-blue-400'
@@ -1142,8 +1168,8 @@ export function CallOverlay({
                 <button
                   type="button"
                   onClick={() => onToggleMinimize(false)}
-                  aria-label="Gesprek vergroten"
-                  title="Gesprek vergroten"
+                  aria-label={t('Gesprek vergroten', 'Expand call')}
+                  title={t('Gesprek vergroten', 'Expand call')}
                   className="min-h-[40px] min-w-[40px] rounded-full bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 flex items-center justify-center transition-colors"
                 >
                   <Maximize2 className="w-4 h-4" />
@@ -1151,8 +1177,8 @@ export function CallOverlay({
                 <button
                   type="button"
                   onClick={onLeaveCall}
-                  aria-label="Ophangen"
-                  title="Ophangen"
+                  aria-label={t('Ophangen', 'Hang up')}
+                  title={t('Ophangen', 'Hang up')}
                   className="min-h-[40px] min-w-[40px] rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center transition-colors"
                 >
                   <PhoneOff className="w-4 h-4" />
@@ -1179,7 +1205,7 @@ export function CallOverlay({
                   <button
                     type="button"
                     onClick={onOpenMobileSidebar}
-                    aria-label="Gesprekkenlijst openen"
+                    aria-label={t('Gesprekkenlijst openen', 'Open chats list')}
                     className="md:hidden min-h-[42px] min-w-[42px] rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white flex items-center justify-center transition-colors shrink-0"
                   >
                     <Menu className="w-5 h-5" />
@@ -1189,8 +1215,8 @@ export function CallOverlay({
                   <button
                     type="button"
                     onClick={onToggleDesktopSidebar}
-                    aria-label="Zijbalk openen"
-                    title="Zijbalk openen"
+                    aria-label={t('Zijbalk openen', 'Open sidebar')}
+                    title={t('Zijbalk openen', 'Open sidebar')}
                     className="hidden md:flex min-h-[38px] min-w-[38px] rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white items-center justify-center transition-colors shrink-0"
                   >
                     <PanelLeftOpen className="w-4.5 h-4.5" />
@@ -1202,8 +1228,8 @@ export function CallOverlay({
                   </h2>
                   <p className="text-xs text-neutral-400 tabular-nums">
                     {remoteParticipants.length === 0
-                      ? 'Bellen · wachten op anderen...'
-                      : `${totalCount}/100 deelnemers · ${formatCallDuration(activeCallRoom?.startedAt, nowMs)}`}
+                      ? t('Bellen · wachten op anderen...', 'Calling · waiting for others...')
+                      : `${totalCount}/100 ${t('deelnemers', 'participants')} · ${formatCallDuration(activeCallRoom?.startedAt, nowMs)}`}
                     {guestRemainingLabel !== null && (
                       <span
                         className={
@@ -1212,7 +1238,10 @@ export function CallOverlay({
                             : ''
                         }
                       >
-                        {` · nog ${guestRemainingLabel} vandaag zonder account`}
+                        {t(
+                          ` · nog ${guestRemainingLabel} vandaag zonder account`,
+                          ` · ${guestRemainingLabel} left today in guest mode`,
+                        )}
                       </span>
                     )}
                   </p>
@@ -1233,12 +1262,12 @@ export function CallOverlay({
               <button
                 type="button"
                 onClick={() => onToggleMinimize(true)}
-                aria-label="Gesprek minimaliseren"
-                title="Minimaliseren om te chatten"
+                aria-label={t('Gesprek minimaliseren', 'Minimize call')}
+                title={t('Minimaliseren om te chatten', 'Minimize to chat')}
                 className="min-h-[44px] px-3.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white text-xs font-medium flex items-center gap-2 transition-colors shrink-0"
               >
                 <Minimize2 className="w-4 h-4" />
-                <span className="hidden sm:inline">Minimaliseren</span>
+                <span className="hidden sm:inline">{t('Minimaliseren', 'Minimize')}</span>
               </button>
             </div>
 
@@ -1250,7 +1279,7 @@ export function CallOverlay({
                     <button
                       type="button"
                       onClick={onDismissError}
-                      aria-label="Melding sluiten"
+                      aria-label={t('Melding sluiten', 'Dismiss message')}
                       className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -1289,7 +1318,7 @@ export function CallOverlay({
                       } lg:content-start lg:overflow-y-auto no-scrollbar`}
                     >
                       <ParticipantTile
-                        name={senderName || 'Jij'}
+                        name={senderName || t('Jij', 'You')}
                         avatarUrl={myAvatarUrl}
                         badgeColor={isGuest ? null : getEffectiveBadgeColor(senderName, verifiedBadges)}
                         isGuest={isGuest}
@@ -1333,7 +1362,7 @@ export function CallOverlay({
                 ) : totalCount === 1 ? (
                   <div className="flex-1 w-full h-full min-h-0 flex items-center justify-center">
                     <ParticipantTile
-                      name={senderName || 'Jij'}
+                      name={senderName || t('Jij', 'You')}
                       avatarUrl={myAvatarUrl}
                       badgeColor={isGuest ? null : getEffectiveBadgeColor(senderName, verifiedBadges)}
                       isGuest={isGuest}
@@ -1360,7 +1389,7 @@ export function CallOverlay({
                       } auto-rows-fr`}
                     >
                       <ParticipantTile
-                        name={senderName || 'Jij'}
+                        name={senderName || t('Jij', 'You')}
                         avatarUrl={myAvatarUrl}
                         badgeColor={isGuest ? null : getEffectiveBadgeColor(senderName, verifiedBadges)}
                         isGuest={isGuest}
@@ -1427,7 +1456,7 @@ export function CallOverlay({
                       <span className="inline-flex items-center gap-1 rounded-full bg-black/75 backdrop-blur-md border border-white/10 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-lg">
                         <span className="truncate max-w-[140px]">
                           {reaction.connectionId === myConnectionId
-                            ? `${reaction.senderName} (jij)`
+                            ? `${reaction.senderName} (${t('jij', 'you')})`
                             : reaction.senderName}
                         </span>
                       </span>
@@ -1441,8 +1470,16 @@ export function CallOverlay({
               <button
                 type="button"
                 onClick={onToggleAudio}
-                aria-label={isAudioEnabled ? 'Microfoon dempen' : 'Microfoon aanzetten'}
-                title={isAudioEnabled ? 'Microfoon dempen' : 'Microfoon aanzetten'}
+                aria-label={
+                  isAudioEnabled
+                    ? t('Microfoon dempen', 'Mute microphone')
+                    : t('Microfoon aanzetten', 'Unmute microphone')
+                }
+                title={
+                  isAudioEnabled
+                    ? t('Microfoon dempen', 'Mute microphone')
+                    : t('Microfoon aanzetten', 'Unmute microphone')
+                }
                 className={`min-h-[52px] min-w-[52px] px-4 sm:px-5 rounded-full text-sm font-medium flex items-center justify-center gap-2.5 transition-colors ${
                   isAudioEnabled
                     ? 'bg-neutral-800 hover:bg-neutral-700 text-white'
@@ -1450,14 +1487,24 @@ export function CallOverlay({
                 }`}
               >
                 {isAudioEnabled ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
-                <span className="hidden sm:inline">{isAudioEnabled ? 'Microfoon aan' : 'Gedempt'}</span>
+                <span className="hidden sm:inline">
+                  {isAudioEnabled ? t('Microfoon aan', 'Mic on') : t('Gedempt', 'Muted')}
+                </span>
               </button>
 
               <button
                 type="button"
                 onClick={onToggleVideo}
-                aria-label={isVideoEnabled ? 'Videobeeld uitzetten' : 'Videobeeld aanzetten'}
-                title={isVideoEnabled ? 'Videobeeld uitzetten' : 'Videobeeld aanzetten'}
+                aria-label={
+                  isVideoEnabled
+                    ? t('Videobeeld uitzetten', 'Turn off camera')
+                    : t('Videobeeld aanzetten', 'Turn on camera')
+                }
+                title={
+                  isVideoEnabled
+                    ? t('Videobeeld uitzetten', 'Turn off camera')
+                    : t('Videobeeld aanzetten', 'Turn on camera')
+                }
                 className={`min-h-[52px] min-w-[52px] px-4 sm:px-5 rounded-full text-sm font-medium flex items-center justify-center gap-2.5 transition-colors ${
                   isVideoEnabled
                     ? 'bg-white hover:bg-neutral-200 text-black'
@@ -1466,15 +1513,23 @@ export function CallOverlay({
               >
                 {isVideoEnabled ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
                 <span className="hidden sm:inline">
-                  {isVideoEnabled ? 'Videobeeld aan' : 'Videobeeld uit'}
+                  {isVideoEnabled ? t('Videobeeld aan', 'Camera on') : t('Videobeeld uit', 'Camera off')}
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={onToggleScreenShare}
-                aria-label={isScreenSharing ? 'Scherm delen stoppen' : 'Scherm delen'}
-                title={isScreenSharing ? 'Scherm delen stoppen' : 'Scherm delen'}
+                aria-label={
+                  isScreenSharing
+                    ? t('Scherm delen stoppen', 'Stop sharing screen')
+                    : t('Scherm delen', 'Share screen')
+                }
+                title={
+                  isScreenSharing
+                    ? t('Scherm delen stoppen', 'Stop sharing screen')
+                    : t('Scherm delen', 'Share screen')
+                }
                 className={`min-h-[52px] min-w-[52px] px-4 sm:px-5 rounded-full text-sm font-medium flex items-center justify-center gap-2.5 transition-colors ${
                   isScreenSharing
                     ? 'bg-blue-500 hover:bg-blue-400 text-white'
@@ -1487,7 +1542,7 @@ export function CallOverlay({
                   <ScreenShare className="w-5 h-5" />
                 )}
                 <span className="hidden sm:inline">
-                  {isScreenSharing ? 'Stop delen' : 'Scherm delen'}
+                  {isScreenSharing ? t('Stop delen', 'Stop sharing') : t('Scherm delen', 'Share screen')}
                 </span>
               </button>
 
@@ -1510,7 +1565,7 @@ export function CallOverlay({
                   {isBgMenuOpen && (
                     <motion.div
                       role="dialog"
-                      aria-label="Virtuele achtergrond kiezen"
+                      aria-label={t('Virtuele achtergrond kiezen', 'Choose virtual background')}
                       initial={{opacity: 0, y: 10, scale: 0.975}}
                       animate={{opacity: 1, y: 0, scale: 1}}
                       exit={{opacity: 0, y: 8, scale: 0.975}}
@@ -1519,11 +1574,11 @@ export function CallOverlay({
                       className="fixed sm:absolute bottom-24 sm:bottom-full left-1/2 -translate-x-1/2 sm:mb-3 z-50 w-[min(calc(100vw-1.5rem),24rem)] rounded-2xl border border-neutral-800 bg-neutral-950/95 backdrop-blur-md p-3.5 shadow-2xl"
                     >
                       <div className="flex items-center justify-between gap-2 mb-2.5">
-                        <span className="text-xs font-semibold text-white">Achtergrond</span>
+                        <span className="text-xs font-semibold text-white">{t('Achtergrond', 'Background')}</span>
                         {isPreparingBackground && (
                           <span className="inline-flex items-center gap-1.5 text-[11px] text-neutral-400">
                             <Loader2 className="w-3 h-3 animate-spin" />
-                            <span>Laden...</span>
+                            <span>{t('Laden...', 'Loading...')}</span>
                           </span>
                         )}
                       </div>
@@ -1544,7 +1599,7 @@ export function CallOverlay({
                           }`}
                         >
                           <Ban className="w-4 h-4" />
-                          <span className="text-[11px] font-medium">Geen</span>
+                          <span className="text-[11px] font-medium">{t('Geen', 'None')}</span>
                           {virtualBackground === 'none' && (
                             <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-white text-black flex items-center justify-center">
                               <Check className="w-2.5 h-2.5 stroke-[3]" />
@@ -1575,14 +1630,14 @@ export function CallOverlay({
                               ) : (
                                 <img
                                   src={bg.src}
-                                  alt={bg.label}
+                                  alt={t(bg.label, bg.labelEn)}
                                   referrerPolicy="no-referrer"
                                   className="w-full h-full object-cover pointer-events-none"
                                 />
                               )}
                               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
                               <span className="absolute bottom-1.5 left-2 right-2 text-left text-[11px] font-semibold text-white truncate pointer-events-none">
-                                {bg.label}
+                                {t(bg.label, bg.labelEn)}
                               </span>
                               {isSelected && (
                                 <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-white text-black flex items-center justify-center">
@@ -1610,7 +1665,7 @@ export function CallOverlay({
                                   onSelectVirtualBackground(bg.id);
                                   setIsBgMenuOpen(false);
                                 }}
-                                aria-label={`${bg.label} kiezen`}
+                                aria-label={t(`${bg.label} kiezen`, `Choose ${bg.label}`)}
                                 className="w-full h-full block focus-visible:outline-none"
                               >
                                 <img
@@ -1630,8 +1685,8 @@ export function CallOverlay({
                                   e.stopPropagation();
                                   onRemoveCustomBackground(bg.id);
                                 }}
-                                aria-label={`${bg.label} verwijderen`}
-                                title="Verwijderen"
+                                aria-label={t(`${bg.label} verwijderen`, `Remove ${bg.label}`)}
+                                title={t('Verwijderen', 'Remove')}
                                 className="absolute top-1 left-1 w-6 h-6 rounded-full bg-black/75 hover:bg-black text-neutral-300 hover:text-white flex items-center justify-center transition-colors sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                               >
                                 <X className="w-3 h-3" />
@@ -1648,7 +1703,10 @@ export function CallOverlay({
 
                       {isGuest ? (
                         <p className="mt-2.5 pt-2.5 border-t border-neutral-800/80 text-[11px] text-neutral-400 text-center">
-                          Log in om eigen achtergronden te uploaden of genereren.
+                          {t(
+                            'Log in om eigen achtergronden te uploaden of genereren.',
+                            'Sign in to upload or generate custom backgrounds.',
+                          )}
                         </p>
                       ) : (
                         <div className="mt-2.5 pt-2.5 border-t border-neutral-800/80 grid grid-cols-2 gap-2">
@@ -1658,7 +1716,7 @@ export function CallOverlay({
                             className="min-h-[44px] px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                           >
                             <Upload className="w-3.5 h-3.5 shrink-0" />
-                            <span>Foto uploaden</span>
+                            <span>{t('Foto uploaden', 'Upload photo')}</span>
                           </button>
                           <button
                             type="button"
@@ -1669,7 +1727,7 @@ export function CallOverlay({
                             className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                           >
                             <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                            <span>Genereren</span>
+                            <span>{t('Genereren', 'Generate')}</span>
                           </button>
                         </div>
                       )}
@@ -1684,9 +1742,9 @@ export function CallOverlay({
                     setIsStickersMenuOpen(false);
                     setIsBgMenuOpen((prev) => !prev);
                   }}
-                  aria-label="Achtergrond kiezen"
+                  aria-label={t('Achtergrond kiezen', 'Choose background')}
                   aria-expanded={isBgMenuOpen}
-                  title="Virtuele achtergrond"
+                  title={t('Virtuele achtergrond', 'Virtual background')}
                   className={`min-h-[52px] min-w-[52px] px-4 sm:px-5 rounded-full text-sm font-medium flex items-center justify-center gap-2.5 transition-colors ${
                     virtualBackground !== 'none'
                       ? 'bg-white hover:bg-neutral-200 text-black'
@@ -1702,19 +1760,19 @@ export function CallOverlay({
                   )}
                   <span className="hidden sm:inline max-w-[120px] truncate">
                     {virtualBackground === 'beach'
-                      ? 'Strand (zonsondergang)'
+                      ? t('Strand (zonsondergang)', 'Beach (sunset)')
                       : virtualBackground === 'beach-sea'
-                        ? 'Strand (zee)'
+                        ? t('Strand (zee)', 'Beach (sea)')
                         : virtualBackground === 'forest'
-                          ? 'Bos'
+                          ? t('Bos', 'Forest')
                           : virtualBackground === 'living-room'
-                            ? 'Woonkamer'
+                            ? t('Woonkamer', 'Living room')
                             : virtualBackground === 'office'
-                              ? 'Kantoor'
+                              ? t('Kantoor', 'Office')
                               : virtualBackground !== 'none'
                                 ? customBackgrounds.find((bg) => bg.id === virtualBackground)?.label ||
-                                  'Eigen foto'
-                                : 'Achtergrond'}
+                                  t('Eigen foto', 'Custom photo')
+                                : t('Achtergrond', 'Background')}
                   </span>
                 </button>
               </div>
@@ -1724,7 +1782,7 @@ export function CallOverlay({
                   {isEffectsMenuOpen && (
                     <motion.div
                       role="dialog"
-                      aria-label="Stemvervormer en soundboard"
+                      aria-label={t('Stemvervormer en soundboard', 'Voice changer and soundboard')}
                       initial={{opacity: 0, y: 10, scale: 0.975}}
                       animate={{opacity: 1, y: 0, scale: 1}}
                       exit={{opacity: 0, y: 8, scale: 0.975}}
@@ -1734,7 +1792,7 @@ export function CallOverlay({
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="text-xs font-semibold text-white">Stemvervormer</span>
+                          <span className="text-xs font-semibold text-white">{t('Stemvervormer', 'Voice changer')}</span>
                           <button
                             type="button"
                             onClick={() => onToggleMonitorVoice(!monitorVoice)}
@@ -1750,7 +1808,7 @@ export function CallOverlay({
                             ) : (
                               <VolumeX className="w-3 h-3" />
                             )}
-                            <span>Zelf horen</span>
+                            <span>{t('Zelf horen', 'Hear yourself')}</span>
                           </button>
                         </div>
 
@@ -1771,7 +1829,7 @@ export function CallOverlay({
                                 }`}
                               >
                                 <div className="text-[11px] font-semibold truncate">
-                                  {effect.label}
+                                  {t(effect.label, effect.labelEn)}
                                 </div>
                               </motion.button>
                             );
@@ -1782,7 +1840,7 @@ export function CallOverlay({
                       <div className="pt-3 border-t border-neutral-800/80">
                         <div className="flex items-center justify-between gap-2 mb-2">
                           <span className="text-xs font-semibold text-white">Soundboard</span>
-                          <span className="text-[11px] text-neutral-500">Live in gesprek</span>
+                          <span className="text-[11px] text-neutral-500">{t('Live in gesprek', 'Live in call')}</span>
                         </div>
 
                         <div className="grid grid-cols-3 gap-1.5">
@@ -1812,7 +1870,7 @@ export function CallOverlay({
                                 }`}
                               >
                                 <Volume2 className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                                <span className="truncate">{sound.label}</span>
+                                <span className="truncate">{t(sound.label, sound.labelEn)}</span>
                               </motion.button>
                             );
                           })}
@@ -1829,9 +1887,9 @@ export function CallOverlay({
                     setIsStickersMenuOpen(false);
                     setIsEffectsMenuOpen((prev) => !prev);
                   }}
-                  aria-label="Stemvervormer en soundboard"
+                  aria-label={t('Stemvervormer en soundboard', 'Voice changer and soundboard')}
                   aria-expanded={isEffectsMenuOpen}
-                  title="Stemvervormer & soundboard"
+                  title={t('Stemvervormer & soundboard', 'Voice changer & soundboard')}
                   className={`min-h-[52px] min-w-[52px] px-4 sm:px-5 rounded-full text-sm font-medium flex items-center justify-center gap-2.5 transition-colors ${
                     voiceEffect !== 'none'
                       ? 'bg-white hover:bg-neutral-200 text-black'
@@ -1843,8 +1901,11 @@ export function CallOverlay({
                   <AudioLines className="w-5 h-5" />
                   <span className="hidden sm:inline max-w-[110px] truncate">
                     {voiceEffect !== 'none'
-                      ? VOICE_EFFECTS.find((v) => v.id === voiceEffect)?.label || 'Effecten'
-                      : 'Effecten'}
+                      ? (() => {
+                          const found = VOICE_EFFECTS.find((v) => v.id === voiceEffect);
+                          return found ? t(found.label, found.labelEn) : t('Effecten', 'Effects');
+                        })()
+                      : t('Effecten', 'Effects')}
                   </span>
                 </button>
               </div>
@@ -1854,7 +1915,7 @@ export function CallOverlay({
                   {isStickersMenuOpen && (
                     <motion.div
                       role="dialog"
-                      aria-label="Sticker sturen in gesprek"
+                      aria-label={t('Sticker sturen in gesprek', 'Send sticker in call')}
                       initial={{opacity: 0, y: 10, scale: 0.975}}
                       animate={{opacity: 1, y: 0, scale: 1}}
                       exit={{opacity: 0, y: 8, scale: 0.975}}
@@ -1873,19 +1934,22 @@ export function CallOverlay({
                             }}
                             className="text-[11px] font-medium text-neutral-300 hover:text-white transition-colors"
                           >
-                            + Nieuwe sticker
+                            + {t('Nieuwe sticker', 'New sticker')}
                           </button>
                         )}
                       </div>
 
                       {isGuest ? (
                         <p className="py-5 text-center text-xs text-neutral-400">
-                          Log in om stickers uit je galerij te sturen tijdens het videobellen.
+                          {t(
+                            'Log in om stickers uit je galerij te sturen tijdens het videobellen.',
+                            'Sign in to send stickers from your gallery during video calls.',
+                          )}
                         </p>
                       ) : stickers.length === 0 ? (
                         <div className="py-5 text-center space-y-2.5">
                           <p className="text-xs text-neutral-400">
-                            Je sticker galerij is nog leeg.
+                            {t('Je sticker galerij is nog leeg.', 'Your sticker gallery is empty.')}
                           </p>
                           {onOpenStickerMaker && (
                             <button
@@ -1896,7 +1960,7 @@ export function CallOverlay({
                               }}
                               className="px-3.5 py-2 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-colors"
                             >
-                              Sticker maken
+                              {t('Sticker maken', 'Create sticker')}
                             </button>
                           )}
                         </div>
@@ -1912,8 +1976,11 @@ export function CallOverlay({
                                 onSendCallSticker(sticker);
                                 setIsStickersMenuOpen(false);
                               }}
-                              title={sticker.name || 'Sticker sturen'}
-                              aria-label={`${sticker.name || 'Sticker'} sturen`}
+                              title={sticker.name || t('Sticker sturen', 'Send sticker')}
+                              aria-label={t(
+                                `${sticker.name || 'Sticker'} sturen`,
+                                `Send ${sticker.name || 'Sticker'}`,
+                              )}
                               className="aspect-square rounded-xl bg-neutral-900/90 hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-600 p-1.5 flex items-center justify-center transition-colors"
                             >
                               <img
@@ -1939,7 +2006,7 @@ export function CallOverlay({
                   }}
                   aria-label="Stickers"
                   aria-expanded={isStickersMenuOpen}
-                  title="Stickers sturen"
+                  title={t('Stickers sturen', 'Send stickers')}
                   className={`min-h-[52px] min-w-[52px] px-4 sm:px-5 rounded-full text-sm font-medium flex items-center justify-center gap-2.5 transition-colors ${
                     isStickersMenuOpen
                       ? 'bg-neutral-700 text-white'
@@ -1954,8 +2021,8 @@ export function CallOverlay({
               <button
                 type="button"
                 onClick={onLeaveCall}
-                aria-label="Ophangen"
-                title="Ophangen"
+                aria-label={t('Ophangen', 'Hang up')}
+                title={t('Ophangen', 'Hang up')}
                 className="w-[52px] h-[52px] rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center transition-colors shrink-0"
               >
                 <PhoneOff className="w-5 h-5" />

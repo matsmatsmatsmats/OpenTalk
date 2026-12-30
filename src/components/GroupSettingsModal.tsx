@@ -1,6 +1,7 @@
 import {Camera, Trash2, Users, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {type ChangeEvent, type FormEvent, useEffect, useRef, useState} from 'react';
+import {useLanguage} from '../i18n/index.tsx';
 import type {ChatConversation} from '../types.ts';
 import {optimizeMediaUrl, useDataSaver} from '../utils/dataSaver.ts';
 import {
@@ -31,6 +32,7 @@ export function GroupSettingsModal({
   onUploadAvatar,
   onRemoveAvatar,
 }: GroupSettingsModalProps) {
+  const {t} = useLanguage();
   const [dataSaverEnabled] = useDataSaver();
   const effectiveAvatarUrl = chat?.avatarUrl
     ? optimizeMediaUrl(chat.avatarUrl, dataSaverEnabled)
@@ -79,7 +81,7 @@ export function GroupSettingsModal({
     }
     const cleaned = draftName.replace(/\s+/g, ' ').trim();
     if (!cleaned) {
-      setError('Voer een groepsnaam in.');
+      setError(t('Voer een groepsnaam in.', 'Enter a group name.'));
       return;
     }
     setError(null);
@@ -88,12 +90,12 @@ export function GroupSettingsModal({
     try {
       const result = await onUpdateName(chat.id, cleaned);
       if (result.ok) {
-        setSavedNotice('Groepsnaam opgeslagen.');
+        setSavedNotice(t('Groepsnaam opgeslagen.', 'Group name saved.'));
       } else {
-        setError(result.error || 'Kon groepsnaam niet opslaan.');
+        setError(result.error || t('Kon groepsnaam niet opslaan.', 'Could not save group name.'));
       }
     } catch {
-      setError('Kon groepsnaam niet opslaan.');
+      setError(t('Kon groepsnaam niet opslaan.', 'Could not save group name.'));
     } finally {
       setIsBusy(false);
     }
@@ -107,7 +109,7 @@ export function GroupSettingsModal({
     }
 
     if (!ALLOWED_IMAGE_MIMES.has(file.type)) {
-      setError('Alleen afbeeldingen (JPG, PNG, GIF, WEBP) zijn toegestaan.');
+      setError(t('Alleen afbeeldingen (JPG, PNG, GIF, WEBP) zijn toegestaan.', 'Only images (JPG, PNG, GIF, WEBP) are allowed.'));
       return;
     }
 
@@ -117,12 +119,12 @@ export function GroupSettingsModal({
     try {
       const result = await onUploadAvatar(chat.id, file);
       if (result.ok) {
-        setSavedNotice('Groepsfoto aangepast.');
+        setSavedNotice(t('Groepsfoto aangepast.', 'Group photo updated.'));
       } else {
-        setError(result.error || 'Uploaden van groepsfoto mislukt.');
+        setError(result.error || t('Uploaden van groepsfoto mislukt.', 'Failed to upload group photo.'));
       }
     } catch {
-      setError('Uploaden van groepsfoto mislukt.');
+      setError(t('Uploaden van groepsfoto mislukt.', 'Failed to upload group photo.'));
     } finally {
       setIsBusy(false);
     }
@@ -138,12 +140,12 @@ export function GroupSettingsModal({
     try {
       const result = await onRemoveAvatar(chat.id);
       if (result.ok) {
-        setSavedNotice('Groepsfoto verwijderd.');
+        setSavedNotice(t('Groepsfoto verwijderd.', 'Group photo removed.'));
       } else {
-        setError(result.error || 'Kon groepsfoto niet verwijderen.');
+        setError(result.error || t('Kon groepsfoto niet verwijderen.', 'Could not remove group photo.'));
       }
     } catch {
-      setError('Kon groepsfoto niet verwijderen.');
+      setError(t('Kon groepsfoto niet verwijderen.', 'Could not remove group photo.'));
     } finally {
       setIsBusy(false);
     }
@@ -189,13 +191,13 @@ export function GroupSettingsModal({
           >
             <div className="flex sm:hidden w-full items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-neutral-900 shrink-0">
               <span className="text-base font-bold tracking-tight text-white truncate">
-                Groepsinstellingen
+                {t('Groepsinstellingen', 'Group settings')}
               </span>
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isBusy}
-                aria-label="Sluiten"
+                aria-label={t('Sluiten', 'Close')}
                 className="w-11 h-11 rounded-full bg-neutral-900 text-neutral-300 hover:text-white hover:bg-neutral-800 flex items-center justify-center transition-colors shrink-0"
               >
                 <X className="w-5 h-5" />
@@ -206,7 +208,7 @@ export function GroupSettingsModal({
               type="button"
               onClick={onClose}
               disabled={isBusy}
-              aria-label="Sluiten"
+              aria-label={t('Sluiten', 'Close')}
               className="hidden sm:flex absolute top-5 right-5 p-2 rounded-xl text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors"
             >
               <X className="w-5 h-5" />
@@ -274,7 +276,7 @@ export function GroupSettingsModal({
                   className="w-full min-h-[48px] rounded-2xl bg-neutral-900 border border-neutral-800 text-white text-sm font-semibold hover:bg-neutral-800 disabled:opacity-50 transition-colors duration-150 flex items-center justify-center gap-2"
                 >
                   <Camera className="w-4 h-4" />
-                  <span>{isBusy ? 'Bezig...' : 'Groepsfoto aanpassen'}</span>
+                  <span>{isBusy ? t('Bezig...', 'Working...') : t('Groepsfoto aanpassen', 'Change group photo')}</span>
                 </button>
 
                 <AnimatePresence>
@@ -291,7 +293,7 @@ export function GroupSettingsModal({
                       className="w-full min-h-[44px] sm:min-h-[42px] rounded-2xl border border-neutral-800/80 text-neutral-400 text-xs font-medium hover:text-white hover:bg-neutral-900 disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Groepsfoto verwijderen</span>
+                      <span>{t('Groepsfoto verwijderen', 'Remove group photo')}</span>
                     </motion.button>
                   )}
                 </AnimatePresence>
@@ -302,7 +304,7 @@ export function GroupSettingsModal({
                   htmlFor="group-name-input"
                   className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-2 px-1"
                 >
-                  Groepsnaam
+                  {t('Groepsnaam', 'Group name')}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -316,7 +318,7 @@ export function GroupSettingsModal({
                     }}
                     maxLength={40}
                     autoComplete="off"
-                    placeholder="Groepsnaam"
+                    placeholder={t('Groepsnaam', 'Group name')}
                     className="flex-1 min-w-0 bg-black border border-neutral-800 focus:border-white rounded-2xl px-4 py-3 text-base text-white placeholder-neutral-600 outline-none transition-colors duration-150"
                   />
                   <button
@@ -324,7 +326,7 @@ export function GroupSettingsModal({
                     disabled={!canSaveName}
                     className="shrink-0 h-[48px] px-4 rounded-2xl bg-white text-black text-sm font-semibold hover:bg-neutral-200 disabled:bg-neutral-900 disabled:text-neutral-600 transition-colors"
                   >
-                    Opslaan
+                    {t('Opslaan', 'Save')}
                   </button>
                 </div>
               </form>

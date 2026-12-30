@@ -5,6 +5,7 @@ import mammoth from 'mammoth';
 import {marked} from 'marked';
 import {useEffect, useState} from 'react';
 import {getFileExtension} from '../../utils/fileTypes.ts';
+import {tr, useLanguage} from '../../i18n/index.tsx';
 
 interface DocumentViewerProps {
   url: string;
@@ -83,7 +84,7 @@ function parsePptxSlidesFromZip(zip: JSZip): Promise<SlideItem[]> {
         notes = extractXmlTextNodes(notesXml, 'p').join('\n');
       }
       return {
-        title: lines[0] || `Dia ${idx + 1}`,
+        title: lines[0] || tr(`Dia ${idx + 1}`, `Slide ${idx + 1}`),
         lines: lines.slice(lines[0] ? 1 : 0),
         notes: notes || undefined,
       };
@@ -110,7 +111,7 @@ async function parseOdpSlidesFromZip(zip: JSZip): Promise<SlideItem[]> {
       .map((n) => (n.textContent || '').replace(/\s+/g, ' ').trim())
       .filter(Boolean);
     return {
-      title: lines[0] || `Dia ${idx + 1}`,
+      title: lines[0] || tr(`Dia ${idx + 1}`, `Slide ${idx + 1}`),
       lines: lines.slice(lines[0] ? 1 : 0),
     };
   });
@@ -119,7 +120,7 @@ async function parseOdpSlidesFromZip(zip: JSZip): Promise<SlideItem[]> {
 async function parseEpubChapters(zip: JSZip): Promise<EpubChapter[]> {
   const containerXml = await zip.file('META-INF/container.xml')?.async('string');
   if (!containerXml) {
-    throw new Error('Geen geldig EPUB-bestand.');
+    throw new Error(tr('Geen geldig EPUB-bestand.', 'Not a valid EPUB file.'));
   }
   const parser = new DOMParser();
   const containerDoc = parser.parseFromString(containerXml, 'application/xml');
@@ -128,7 +129,7 @@ async function parseEpubChapters(zip: JSZip): Promise<EpubChapter[]> {
   );
   const opfPath = rootfileEl?.getAttribute('full-path');
   if (!opfPath || !zip.file(opfPath)) {
-    throw new Error('EPUB inhoudsopgave niet gevonden.');
+    throw new Error(tr('EPUB inhoudsopgave niet gevonden.', 'EPUB table of contents not found.'));
   }
   const opfDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
   const opfXml = await zip.file(opfPath)!.async('string');
@@ -162,7 +163,7 @@ async function parseEpubChapters(zip: JSZip): Promise<EpubChapter[]> {
     const htmlDoc = parser.parseFromString(rawHtml, 'text/html');
     const heading =
       htmlDoc.querySelector('h1, h2, h3, title')?.textContent?.trim() ||
-      `Hoofdstuk ${chapters.length + 1}`;
+      tr(`Hoofdstuk ${chapters.length + 1}`, `Chapter ${chapters.length + 1}`);
     const bodyHtml = htmlDoc.body?.innerHTML || rawHtml;
     chapters.push({
       title: heading,
@@ -199,6 +200,7 @@ function RichDocumentViewer({
   fileName: string;
   ext: string;
 }) {
+  const {t} = useLanguage();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMsg, setErrorMsg] = useState('');
   const [sanitizedHtml, setSanitizedHtml] = useState('');
@@ -224,7 +226,7 @@ function RichDocumentViewer({
     const load = async () => {
       const res = await fetch(url);
       if (!res.ok) {
-        throw new Error('Kon document niet laden.');
+        throw new Error(tr('Kon document niet laden.', 'Could not load document.'));
       }
 
       if (ext === '.docx') {
@@ -242,13 +244,15 @@ function RichDocumentViewer({
         const zip = await JSZip.loadAsync(buf);
         const xml = await zip.file('content.xml')?.async('string');
         if (!xml) {
-          throw new Error('Geen inhoud gevonden in ODT-bestand.');
+          throw new Error(tr('Geen inhoud gevonden in ODT-bestand.', 'No content found in ODT file.'));
         }
         const paragraphs = extractXmlTextNodes(xml, 'p');
         const headings = extractXmlTextNodes(xml, 'h');
         const combined = [...headings, ...paragraphs].join('\n\n');
         if (!cancelled) {
-          setRawText(combined || 'Document bevat geen leesbare tekst.');
+          setRawText(
+            combined || tr('Document bevat geen leesbare tekst.', 'Document contains no readable text.'),
+          );
           setStatus('ready');
         }
         return;
@@ -261,7 +265,9 @@ function RichDocumentViewer({
           ext === '.pptx' ? await parsePptxSlidesFromZip(zip) : await parseOdpSlidesFromZip(zip);
         if (!cancelled) {
           if (parsedSlides.length === 0) {
-            throw new Error('Geen dia’s gevonden in deze presentatie.');
+            throw new Error(
+              tr('Geen dia’s gevonden in deze presentatie.', 'No slides found in this presentation.'),
+            );
           }
           setSlides(parsedSlides);
           setStatus('ready');
@@ -275,7 +281,7 @@ function RichDocumentViewer({
         const parsedChapters = await parseEpubChapters(zip);
         if (!cancelled) {
           if (parsedChapters.length === 0) {
-            throw new Error('Geen hoofdstukken gevonden in EPUB.');
+            throw new Error(tr('Geen hoofdstukken gevonden in EPUB.', 'No chapters found in EPUB.'));
           }
           setChapters(parsedChapters);
           setStatus('ready');
@@ -308,7 +314,9 @@ function RichDocumentViewer({
 
     load().catch((err) => {
       if (!cancelled) {
-        setErrorMsg(err instanceof Error ? err.message : 'Kon document niet openen.');
+        setErrorMsg(
+          err instanceof Error ? err.message : tr('Kon document niet openen.', 'Could not open document.'),
+        );
         setStatus('error');
       }
     });
@@ -329,7 +337,7 @@ function RichDocumentViewer({
         <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-800 bg-black">
           <span className="text-xs font-medium text-neutral-300 truncate">{fileName}</span>
           <span className="text-xs text-neutral-400 tabular-nums">
-            Dia {slideIdx + 1} / {slides.length}
+            {t(`Dia ${slideIdx + 1} / ${slides.length}`, `Slide ${slideIdx + 1} / ${slides.length}`)}
           </span>
         </div>
 
@@ -345,11 +353,13 @@ function RichDocumentViewer({
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-neutral-500 italic">Geen extra tekst op deze dia.</p>
+              <p className="text-sm text-neutral-500 italic">
+                {t('Geen extra tekst op deze dia.', 'No additional text on this slide.')}
+              </p>
             )}
             {activeSlide.notes && (
               <div className="mt-8 pt-4 border-t border-neutral-800/80 text-xs text-neutral-500">
-                <span className="font-semibold text-neutral-400">Notities: </span>
+                <span className="font-semibold text-neutral-400">{t('Notities: ', 'Notes: ')}</span>
                 {activeSlide.notes}
               </div>
             )}
@@ -364,7 +374,7 @@ function RichDocumentViewer({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-35 text-xs text-white transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
-            <span>Vorige</span>
+            <span>{t('Vorige', 'Previous')}</span>
           </button>
           <div className="flex items-center gap-1 overflow-x-auto max-w-[55%] px-2">
             {slides.map((_, i) => (
@@ -388,7 +398,7 @@ function RichDocumentViewer({
             onClick={() => setSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-35 text-xs text-white transition-colors"
           >
-            <span>Volgende</span>
+            <span>{t('Volgende', 'Next')}</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
@@ -409,7 +419,7 @@ function RichDocumentViewer({
           <select
             value={chapterIdx}
             onChange={(e) => setChapterIdx(Number(e.target.value))}
-            aria-label="Hoofdstuk kiezen"
+            aria-label={t('Hoofdstuk kiezen', 'Choose chapter')}
             className="max-w-[220px] bg-neutral-900 border border-neutral-800 rounded-lg px-2.5 py-1 text-xs text-white outline-none"
           >
             {chapters.map((ch, idx) => (
@@ -434,7 +444,7 @@ function RichDocumentViewer({
             onClick={() => setChapterIdx((i) => Math.max(0, i - 1))}
             className="px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-35 text-white"
           >
-            Vorig hoofdstuk
+            {t('Vorig hoofdstuk', 'Previous chapter')}
           </button>
           <span className="text-neutral-500 tabular-nums">
             {chapterIdx + 1} / {chapters.length}
@@ -445,7 +455,7 @@ function RichDocumentViewer({
             onClick={() => setChapterIdx((i) => Math.min(chapters.length - 1, i + 1))}
             className="px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-35 text-white"
           >
-            Volgend hoofdstuk
+            {t('Volgend hoofdstuk', 'Next chapter')}
           </button>
         </div>
       </div>
@@ -458,10 +468,10 @@ function RichDocumentViewer({
     const Icon = ext === '.eml' ? Mail : ext === '.ics' ? Calendar : User;
     const title =
       ext === '.eml'
-        ? 'E-mailbericht'
+        ? t('E-mailbericht', 'Email message')
         : ext === '.ics'
-          ? 'Agenda-uitnodiging'
-          : 'Contactkaart (vCard)';
+          ? t('Agenda-uitnodiging', 'Calendar invite')
+          : t('Contactkaart (vCard)', 'Contact card (vCard)');
 
     return (
       <div
@@ -515,7 +525,7 @@ function RichDocumentViewer({
               }`}
             >
               <Eye className="w-3.5 h-3.5" />
-              <span>Weergave</span>
+              <span>{t('Weergave', 'Preview')}</span>
             </button>
             <button
               type="button"
@@ -525,7 +535,7 @@ function RichDocumentViewer({
               }`}
             >
               <Code2 className="w-3.5 h-3.5" />
-              <span>Broncode</span>
+              <span>{t('Broncode', 'Source')}</span>
             </button>
           </div>
         </div>
@@ -564,7 +574,7 @@ function RichDocumentViewer({
                 viewMode === 'preview' ? 'bg-white text-black font-medium' : 'text-neutral-400 hover:text-white'
               }`}
             >
-              Weergave
+              {t('Weergave', 'Preview')}
             </button>
             <button
               type="button"
@@ -582,7 +592,7 @@ function RichDocumentViewer({
       <div className="flex-1 overflow-auto p-6 sm:p-10">
         {status === 'loading' ? (
           <div className="h-full flex items-center justify-center text-xs text-neutral-500">
-            Document laden...
+            {t('Document laden...', 'Loading document...')}
           </div>
         ) : status === 'error' ? (
           <div className="h-full flex items-center justify-center text-xs text-neutral-400">

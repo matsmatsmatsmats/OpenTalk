@@ -7,6 +7,7 @@ import {
 } from '@litertjs/core';
 import {fetchAndCacheBinary} from './modelCache.ts';
 import {runU2NetpCutout} from './u2netpCutout.ts';
+import {tr} from '../i18n/index.tsx';
 
 const MODEL_PATH = '/models/selfie_segmenter.tflite';
 const LITERT_WASM_PATH = '/litert/wasm';
@@ -192,7 +193,7 @@ export async function createRealtimeSegmentationSession(): Promise<RealtimeSegme
   inputCanvas.height = inputHeight;
   const inputCtx = inputCanvas.getContext('2d', {willReadFrequently: true});
   if (!inputCtx) {
-    throw new Error('Canvas 2D context ontbreekt.');
+    throw new Error(tr('Canvas 2D context ontbreekt.', 'Canvas 2D context is unavailable.'));
   }
 
   const pixelCount = inputWidth * inputHeight;
@@ -222,7 +223,7 @@ export async function createRealtimeSegmentationSession(): Promise<RealtimeSegme
         outputTensors = await model.run(inputTensor);
         const outTensor = outputTensors[0];
         if (!outTensor) {
-          throw new Error('Het AI-model gaf geen masker terug.');
+          throw new Error(tr('Het AI-model gaf geen masker terug.', 'The AI model did not return a mask.'));
         }
 
         const outDetails = model.getOutputDetails()[0];
@@ -297,7 +298,7 @@ function loadImageElement(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Kon afbeelding niet laden.'));
+    img.onerror = () => reject(new Error(tr('Kon afbeelding niet laden.', 'Could not load image.')));
     img.src = url;
   });
 }
@@ -309,10 +310,10 @@ function readFileAsDataUrl(file: File): Promise<string> {
       if (typeof reader.result === 'string') {
         resolve(reader.result);
       } else {
-        reject(new Error('Kon afbeelding niet lezen.'));
+        reject(new Error(tr('Kon afbeelding niet lezen.', 'Could not read image.')));
       }
     };
-    reader.onerror = () => reject(new Error('Kon afbeelding niet lezen.'));
+    reader.onerror = () => reject(new Error(tr('Kon afbeelding niet lezen.', 'Could not read image.')));
     reader.readAsDataURL(file);
   });
 }
@@ -354,7 +355,7 @@ async function drawFileToWorkingCanvas(file: File): Promise<HTMLCanvasElement> {
     }
 
     if (sourceWidth <= 0 || sourceHeight <= 0) {
-      throw new Error('Afbeelding heeft ongeldige afmetingen.');
+      throw new Error(tr('Afbeelding heeft ongeldige afmetingen.', 'Image has invalid dimensions.'));
     }
 
     const scale = Math.min(1, maxDim / Math.max(sourceWidth, sourceHeight));
@@ -366,7 +367,9 @@ async function drawFileToWorkingCanvas(file: File): Promise<HTMLCanvasElement> {
     canvas.height = targetHeight;
     const ctx = canvas.getContext('2d', {willReadFrequently: true});
     if (!ctx) {
-      throw new Error('Canvas wordt niet ondersteund door deze browser.');
+      throw new Error(
+        tr('Canvas wordt niet ondersteund door deze browser.', 'Canvas is not supported by this browser.'),
+      );
     }
     ctx.drawImage(drawable, 0, 0, targetWidth, targetHeight);
     return canvas;
@@ -395,7 +398,7 @@ async function runSelfieSegmenterModel(
   resizedCanvas.height = inputHeight;
   const resizedCtx = resizedCanvas.getContext('2d', {willReadFrequently: true});
   if (!resizedCtx) {
-    throw new Error('Canvas 2D context ontbreekt.');
+    throw new Error(tr('Canvas 2D context ontbreekt.', 'Canvas 2D context is unavailable.'));
   }
   resizedCtx.drawImage(sourceCanvas, 0, 0, inputWidth, inputHeight);
   const rgba = resizedCtx.getImageData(0, 0, inputWidth, inputHeight).data;
@@ -416,7 +419,7 @@ async function runSelfieSegmenterModel(
     outputTensors = await model.run(inputTensor);
     const outTensor = outputTensors[0];
     if (!outTensor) {
-      throw new Error('Het AI-model gaf geen masker terug.');
+      throw new Error(tr('Het AI-model gaf geen masker terug.', 'The AI model did not return a mask.'));
     }
 
     const outDetails = model.getOutputDetails()[0];
@@ -459,7 +462,7 @@ export async function prepareStickerSource(file: File): Promise<PreparedStickerS
   const height = sourceCanvas.height;
   const ctx = sourceCanvas.getContext('2d', {willReadFrequently: true});
   if (!ctx) {
-    throw new Error('Canvas context ontbreekt.');
+    throw new Error(tr('Canvas context ontbreekt.', 'Canvas context is unavailable.'));
   }
   const sourceImageData = ctx.getImageData(0, 0, width, height);
 
@@ -467,7 +470,7 @@ export async function prepareStickerSource(file: File): Promise<PreparedStickerS
     const segmentation = await withTimeout(
       runU2NetpCutout(sourceCanvas),
       SEGMENTATION_TIMEOUT_MS,
-      'Achtergrondverwijdering duurde te lang.',
+      tr('Achtergrondverwijdering duurde te lang.', 'Background removal timed out.'),
     );
 
     return {
@@ -753,7 +756,7 @@ export async function canvasToStickerFile(
   }
 
   if (!blob || blob.size === 0) {
-    throw new Error('Sticker exporteren mislukt.');
+    throw new Error(tr('Sticker exporteren mislukt.', 'Failed to export sticker.'));
   }
 
   const finalMime = blob.type === 'image/webp' ? 'image/webp' : 'image/png';

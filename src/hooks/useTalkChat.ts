@@ -8,7 +8,6 @@ import {
   type BackupSyncCache,
   createBackupSyncCache,
   deleteChatBackupFromFirestore,
-  fetchBackupCryptoKey,
   loadChatsBackupFromFirestore,
   seedBackupCacheFromRestored,
   syncChatsBackupToFirestore,
@@ -45,6 +44,7 @@ import {
   showMessageBrowserNotification,
   showNotificationsEnabledConfirmation,
 } from '../utils/notifications.ts';
+import {tr, translateServerMessage} from '../i18n/index.tsx';
 
 export interface InAppNotification {
   id: string;
@@ -138,10 +138,10 @@ interface AuthApiSuccess {
 
 function getChatDisplayLabel(chat: ChatConversation | undefined, myName: string): string {
   if (!chat) {
-    return 'De publieke groepschat';
+    return tr('De publieke groepschat', 'The public group chat');
   }
   if (chat.type === 'public') {
-    return chat.name || 'De publieke groepschat';
+    return chat.name || tr('De publieke groepschat', 'The public group chat');
   }
   const myLower = myName.trim().toLowerCase();
   const names = Array.isArray(chat.participantNames) ? chat.participantNames : [];
@@ -155,7 +155,7 @@ function getChatDisplayLabel(chat: ChatConversation | undefined, myName: string)
   if (otherNames.length > 0) {
     return otherNames.join(', ');
   }
-  return chat.name || 'Groepschat';
+  return chat.name || tr('Groepschat', 'Group chat');
 }
 
 const DEFAULT_PUBLIC_CHAT: ChatConversation = {
@@ -195,13 +195,18 @@ function normalizeAndCapMessages(list: ChatMessage[]): ChatMessage[] {
     if (!m || !m.id) {
       continue;
     }
-    const existingForClient = m.clientId ? idByClientId.get(m.clientId) : undefined;
-    if (existingForClient && existingForClient !== m.id && byId.has(existingForClient)) {
+    const normalizedMsg: ChatMessage = {
+      ...m,
+      text: typeof m.text === 'string' ? m.text : '',
+      attachments: Array.isArray(m.attachments) ? m.attachments : [],
+    };
+    const existingForClient = normalizedMsg.clientId ? idByClientId.get(normalizedMsg.clientId) : undefined;
+    if (existingForClient && existingForClient !== normalizedMsg.id && byId.has(existingForClient)) {
       byId.delete(existingForClient);
     }
-    byId.set(m.id, m);
-    if (m.clientId) {
-      idByClientId.set(m.clientId, m.id);
+    byId.set(normalizedMsg.id, normalizedMsg);
+    if (normalizedMsg.clientId) {
+      idByClientId.set(normalizedMsg.clientId, normalizedMsg.id);
     }
   }
   const sorted = Array.from(byId.values()).sort(compareMessagesDeterministic);
@@ -298,11 +303,25 @@ export function startFileUploadTask(
               return;
             }
             if (xhr.status === 413) {
-              rejInner(new Error('Upload geweigerd door de server (inhoud te groot).'));
+              rejInner(
+                new Error(
+                  tr(
+                    'Upload geweigerd door de server (inhoud te groot).',
+                    'Upload rejected by the server (file too large).',
+                  ),
+                ),
+              );
               return;
             }
             if (xhr.status === 502 || xhr.status === 503 || xhr.status === 504) {
-              rejInner(new Error('Verbindingsfout met de server. Probeer het opnieuw.'));
+              rejInner(
+                new Error(
+                  tr(
+                    'Verbindingsfout met de server. Probeer het opnieuw.',
+                    'Server connection error. Please try again.',
+                  ),
+                ),
+              );
               return;
             }
             try {
@@ -320,15 +339,35 @@ export function startFileUploadTask(
                 resInner(data.attachments[0]);
                 return;
               }
-              rejInner(new Error(data.error || 'Uploaden van media mislukt.'));
+              rejInner(
+                new Error(
+                  data.error
+                    ? translateServerMessage(data.error)
+                    : tr('Uploaden van media mislukt.', 'Failed to upload media.'),
+                ),
+              );
             } catch {
-              rejInner(new Error('Uploaden mislukt door verbindingsfout of ongeldig antwoord.'));
+              rejInner(
+                new Error(
+                  tr(
+                    'Uploaden mislukt door verbindingsfout of ongeldig antwoord.',
+                    'Upload failed due to a connection error or invalid response.',
+                  ),
+                ),
+              );
             }
           };
 
           xhr.onerror = () => {
             if (!aborted) {
-              rejInner(new Error('Uploaden mislukt door verbindingsfout.'));
+              rejInner(
+                new Error(
+                  tr(
+                    'Uploaden mislukt door verbindingsfout.',
+                    'Upload failed due to a connection error.',
+                  ),
+                ),
+              );
             } else {
               rejInner(new Error('ABORTED'));
             }
@@ -336,7 +375,11 @@ export function startFileUploadTask(
 
           xhr.ontimeout = () => {
             if (!aborted) {
-              rejInner(new Error('Uploaden duurde te lang (timeout).'));
+              rejInner(
+                new Error(
+                  tr('Uploaden duurde te lang (timeout).', 'Upload timed out.'),
+                ),
+              );
             } else {
               rejInner(new Error('ABORTED'));
             }
@@ -364,7 +407,11 @@ export function startFileUploadTask(
         await new Promise((r) => setTimeout(r, 1200));
       }
     }
-    reject(new Error('Uploaden mislukt door verbindingsfout.'));
+    reject(
+      new Error(
+        tr('Uploaden mislukt door verbindingsfout.', 'Upload failed due to a connection error.'),
+      ),
+    );
   });
 
   return {
@@ -569,7 +616,6 @@ export function useTalkChat() {
 
   const wsRef = useRef<WebSocket | null>(null);
   const backupCacheRef = useRef<BackupSyncCache | null>(null);
-  const backupCryptoKeyRef = useRef<CryptoKey | null>(null);
   const backupRestoredForUidRef = useRef<string | null>(null);
   const backupSyncTimerRef = useRef<number | null>(null);
   const backupReadyRef = useRef<boolean>(false);
@@ -1305,7 +1351,7 @@ export function useTalkChat() {
             setGuestLimits(data.guestLimits);
           }
           if (data.error) {
-            setErrorMessage(data.error);
+            setErrorMessage(translateServerMessage(data.error));
           }
         }
       } catch {
@@ -1410,7 +1456,7 @@ export function useTalkChat() {
             );
           }
           if (data.error) {
-            setErrorMessage(data.error);
+            setErrorMessage(translateServerMessage(data.error));
           }
         }
       } catch {
@@ -1465,7 +1511,7 @@ export function useTalkChat() {
             );
           }
           if (data.error) {
-            setErrorMessage(data.error);
+            setErrorMessage(translateServerMessage(data.error));
           }
           return false;
         }
@@ -1516,7 +1562,6 @@ export function useTalkChat() {
       backupSyncTimerRef.current = null;
     }
     backupCacheRef.current = null;
-    backupCryptoKeyRef.current = null;
     backupRestoredForUidRef.current = null;
     backupReadyRef.current = false;
     pendingSendsRef.current.clear();
@@ -1691,7 +1736,6 @@ export function useTalkChat() {
       } else {
         setFirebaseBackupUid(null);
         backupCacheRef.current = null;
-        backupCryptoKeyRef.current = null;
         backupRestoredForUidRef.current = null;
         backupReadyRef.current = false;
       }
@@ -1708,20 +1752,13 @@ export function useTalkChat() {
     }
     backupRestoredForUidRef.current = firebaseBackupUid;
     backupReadyRef.current = false;
-    backupCryptoKeyRef.current = null;
     const cache = createBackupSyncCache(firebaseBackupUid);
     backupCacheRef.current = cache;
 
     let cancelled = false;
     const restore = async () => {
       try {
-        const activeToken = authTokenRef.current ?? inMemoryAuthToken;
-        const cryptoKey = await fetchBackupCryptoKey(activeToken);
-        if (cancelled) {
-          return;
-        }
-        backupCryptoKeyRef.current = cryptoKey;
-        const restored = await loadChatsBackupFromFirestore(cryptoKey);
+        const restored = await loadChatsBackupFromFirestore();
         if (cancelled || !restored) {
           return;
         }
@@ -1770,12 +1807,11 @@ export function useTalkChat() {
           }
           backupSyncTimerRef.current = window.setTimeout(() => {
             backupSyncTimerRef.current = null;
-            if (backupCacheRef.current && backupReadyRef.current && backupCryptoKeyRef.current) {
+            if (backupCacheRef.current && backupReadyRef.current) {
               void syncChatsBackupToFirestore(
                 backupCacheRef.current,
                 chatsRef.current,
                 rawMessagesRef.current,
-                backupCryptoKeyRef.current,
               ).catch(() => {});
             }
           }, 1800);
@@ -1803,19 +1839,10 @@ export function useTalkChat() {
         if (!backupCacheRef.current || backupCacheRef.current.uid !== firebaseBackupUid) {
           return;
         }
-        let cryptoKey = backupCryptoKeyRef.current;
-        if (!cryptoKey) {
-          cryptoKey = await fetchBackupCryptoKey(authTokenRef.current ?? inMemoryAuthToken);
-          backupCryptoKeyRef.current = cryptoKey;
-        }
-        if (!cryptoKey) {
-          return;
-        }
         await syncChatsBackupToFirestore(
           backupCacheRef.current,
           chats,
           rawMessages,
-          cryptoKey,
         );
       };
       void runSync().catch(() => {});
@@ -2516,7 +2543,12 @@ export function useTalkChat() {
             const deletedLower = parsed.username.trim().toLowerCase();
             if (deletedLower === senderNameRef.current.trim().toLowerCase()) {
               resetSessionClientState();
-              setNameError('Dit account is verwijderd door een beheerder.');
+              setNameError(
+                tr(
+                  'Dit account is verwijderd door een beheerder.',
+                  'This account has been deleted by an administrator.',
+                ),
+              );
             } else {
               setGuestUsers((prev) => {
                 if (!(deletedLower in prev)) return prev;
@@ -3049,9 +3081,11 @@ export function useTalkChat() {
               suspendedUntil: data.suspendedUntil ?? null,
             });
             setNameError(null);
-            return {ok: false, error: data.error};
+            return {ok: false, error: data.error ? translateServerMessage(data.error) : undefined};
           }
-          const msg = data.error || 'Kon geen verificatiecode verzenden.';
+          const msg = data.error
+            ? translateServerMessage(data.error)
+            : tr('Kon geen verificatiecode verzenden.', 'Could not send verification code.');
           setNameError(msg);
           return {ok: false, error: msg};
         }
@@ -3068,7 +3102,10 @@ export function useTalkChat() {
         });
         return {ok: true};
       } catch {
-        const msg = 'Verbindingsfout bij verzenden van verificatiecode.';
+        const msg = tr(
+          'Verbindingsfout bij verzenden van verificatiecode.',
+          'Connection error while sending verification code.',
+        );
         setNameError(msg);
         return {ok: false, error: msg};
       } finally {
@@ -3081,7 +3118,13 @@ export function useTalkChat() {
   const verifyAuthCode = useCallback(
     async (code: string): Promise<{ok: boolean; error?: string}> => {
       if (!pendingEmailChallenge) {
-        return {ok: false, error: 'Verificatiesessie is verlopen. Probeer het opnieuw.'};
+        return {
+          ok: false,
+          error: tr(
+            'Verificatiesessie is verlopen. Probeer het opnieuw.',
+            'Verification session expired. Please try again.',
+          ),
+        };
       }
       setIsSubmittingAuth(true);
       setNameError(null);
@@ -3111,20 +3154,23 @@ export function useTalkChat() {
             });
             setPendingEmailChallenge(null);
             setNameError(null);
-            return {ok: false, error: data.error};
+            return {ok: false, error: data.error ? translateServerMessage(data.error) : undefined};
           }
-          const msg =
-            data.error ||
-            (pendingEmailChallenge.purpose === 'register'
-              ? 'Account aanmaken mislukt.'
-              : 'Inloggen mislukt.');
+          const msg = data.error
+            ? translateServerMessage(data.error)
+            : pendingEmailChallenge.purpose === 'register'
+              ? tr('Account aanmaken mislukt.', 'Could not create account.')
+              : tr('Inloggen mislukt.', 'Sign-in failed.');
           setNameError(msg);
           return {ok: false, error: msg};
         }
         completeClientLogin(data as AuthApiSuccess);
         return {ok: true};
       } catch {
-        const msg = 'Verbindingsfout bij verifiëren van code.';
+        const msg = tr(
+          'Verbindingsfout bij verifiëren van code.',
+          'Connection error while verifying code.',
+        );
         setNameError(msg);
         return {ok: false, error: msg};
       } finally {
@@ -3136,7 +3182,13 @@ export function useTalkChat() {
 
   const resendAuthCode = useCallback(async (): Promise<{ok: boolean; error?: string}> => {
     if (!pendingEmailChallenge) {
-      return {ok: false, error: 'Geen actieve verificatie om opnieuw te verzenden.'};
+      return {
+        ok: false,
+        error: tr(
+          'Geen actieve verificatie om opnieuw te verzenden.',
+          'No active verification to resend.',
+        ),
+      };
     }
     return requestAuthCode(
       pendingEmailChallenge.purpose,
@@ -3178,16 +3230,18 @@ export function useTalkChat() {
               suspendedUntil: data.suspendedUntil ?? null,
             });
             setNameError(null);
-            return {ok: false, error: data.error};
+            return {ok: false, error: data.error ? translateServerMessage(data.error) : undefined};
           }
-          const msg = data.error || 'Inloggen mislukt.';
+          const msg = data.error
+            ? translateServerMessage(data.error)
+            : tr('Inloggen mislukt.', 'Sign-in failed.');
           setNameError(msg);
           return {ok: false, error: msg};
         }
         completeClientLogin(data as AuthApiSuccess);
         return {ok: true};
       } catch {
-        const msg = 'Verbindingsfout bij inloggen.';
+        const msg = tr('Verbindingsfout bij inloggen.', 'Connection error while signing in.');
         setNameError(msg);
         return {ok: false, error: msg};
       } finally {
@@ -3224,16 +3278,21 @@ export function useTalkChat() {
               suspendedUntil: data.suspendedUntil ?? null,
             });
             setNameError(null);
-            return {ok: false, error: data.error};
+            return {ok: false, error: data.error ? translateServerMessage(data.error) : undefined};
           }
-          const msg = data.error || 'Account aanmaken mislukt.';
+          const msg = data.error
+            ? translateServerMessage(data.error)
+            : tr('Account aanmaken mislukt.', 'Could not create account.');
           setNameError(msg);
           return {ok: false, error: msg};
         }
         completeClientLogin(data as AuthApiSuccess);
         return {ok: true};
       } catch {
-        const msg = 'Verbindingsfout bij aanmaken van account.';
+        const msg = tr(
+          'Verbindingsfout bij aanmaken van account.',
+          'Connection error while creating account.',
+        );
         setNameError(msg);
         return {ok: false, error: msg};
       } finally {
@@ -3259,14 +3318,19 @@ export function useTalkChat() {
           error?: string;
         };
         if (!res.ok || !data.senderId || !data.username) {
-          const msg = data.error || 'Doorgaan zonder account mislukt.';
+          const msg = data.error
+            ? translateServerMessage(data.error)
+            : tr('Doorgaan zonder account mislukt.', 'Could not continue as guest.');
           setNameError(msg);
           return {ok: false, error: msg};
         }
         completeClientLogin(data as AuthApiSuccess);
         return {ok: true};
       } catch {
-        const msg = 'Verbindingsfout bij doorgaan zonder account.';
+        const msg = tr(
+          'Verbindingsfout bij doorgaan zonder account.',
+          'Connection error while continuing as guest.',
+        );
         setNameError(msg);
         return {ok: false, error: msg};
       } finally {
@@ -3345,9 +3409,11 @@ export function useTalkChat() {
           });
           setPendingGoogleSetup(null);
           setNameError(null);
-          return {ok: false, error: data.error};
+          return {ok: false, error: data.error ? translateServerMessage(data.error) : undefined};
         }
-        const msg = data.error || 'Inloggen met Google mislukt.';
+        const msg = data.error
+          ? translateServerMessage(data.error)
+          : tr('Inloggen met Google mislukt.', 'Google sign-in failed.');
         setNameError(msg);
         return {ok: false, error: msg};
       }
@@ -3367,17 +3433,23 @@ export function useTalkChat() {
         return {ok: true};
       }
 
-      const msg = 'Onverwacht antwoord bij Google-inloggen.';
+      const msg = tr(
+        'Onverwacht antwoord bij Google-inloggen.',
+        'Unexpected response during Google sign-in.',
+      );
       setNameError(msg);
       return {ok: false, error: msg};
     } catch (err) {
       const errCode =
         err && typeof err === 'object' && 'code' in err ? String((err as {code: unknown}).code) : '';
-      let msg = 'Inloggen met Google is mislukt.';
+      let msg = tr('Inloggen met Google is mislukt.', 'Google sign-in failed.');
       if (errCode === 'auth/popup-closed-by-user' || errCode === 'auth/cancelled-popup-request') {
-        msg = 'Google-inloggen geannuleerd.';
+        msg = tr('Google-inloggen geannuleerd.', 'Google sign-in canceled.');
       } else if (errCode === 'auth/popup-blocked') {
-        msg = 'Pop-up werd geblokkeerd door je browser. Sta pop-ups toe en probeer opnieuw.';
+        msg = tr(
+          'Pop-up werd geblokkeerd door je browser. Sta pop-ups toe en probeer opnieuw.',
+          'Pop-up was blocked by your browser. Allow pop-ups and try again.',
+        );
       }
       setNameError(msg);
       return {ok: false, error: msg};
@@ -3389,7 +3461,10 @@ export function useTalkChat() {
   const completeGoogleSignup = useCallback(
     async (username: string): Promise<{ok: boolean; error?: string}> => {
       if (!pendingGoogleSetup) {
-        return {ok: false, error: 'Google-sessie is verlopen. Probeer opnieuw.'};
+        return {
+          ok: false,
+          error: tr('Google-sessie is verlopen. Probeer opnieuw.', 'Google session expired. Please try again.'),
+        };
       }
       setIsSubmittingAuth(true);
       setNameError(null);
@@ -3411,16 +3486,21 @@ export function useTalkChat() {
             });
             setPendingGoogleSetup(null);
             setNameError(null);
-            return {ok: false, error: data.error};
+            return {ok: false, error: data.error ? translateServerMessage(data.error) : undefined};
           }
-          const msg = data.error || 'Kon account niet voltooien.';
+          const msg = data.error
+            ? translateServerMessage(data.error)
+            : tr('Kon account niet voltooien.', 'Could not finish setting up account.');
           setNameError(msg);
           return {ok: false, error: msg};
         }
         completeClientLogin(data as AuthApiSuccess);
         return {ok: true};
       } catch {
-        const msg = 'Verbindingsfout bij voltooien van account.';
+        const msg = tr(
+          'Verbindingsfout bij voltooien van account.',
+          'Connection error while finishing account setup.',
+        );
         setNameError(msg);
         return {ok: false, error: msg};
       } finally {
@@ -3453,7 +3533,12 @@ export function useTalkChat() {
         error?: string;
       };
       if (!res.ok) {
-        return {ok: false, error: data.error || 'Kon Google-account niet koppelen.'};
+        return {
+          ok: false,
+          error: data.error
+            ? translateServerMessage(data.error)
+            : tr('Kon Google-account niet koppelen.', 'Could not link Google account.'),
+        };
       }
       setGoogleEmail(data.googleEmail ?? null);
       if (data.avatarUrl && senderNameRef.current) {
@@ -3467,12 +3552,18 @@ export function useTalkChat() {
       const errCode =
         err && typeof err === 'object' && 'code' in err ? String((err as {code: unknown}).code) : '';
       if (errCode === 'auth/popup-closed-by-user' || errCode === 'auth/cancelled-popup-request') {
-        return {ok: false, error: 'Google-koppeling geannuleerd.'};
+        return {ok: false, error: tr('Google-koppeling geannuleerd.', 'Google linking canceled.')};
       }
       if (errCode === 'auth/popup-blocked') {
-        return {ok: false, error: 'Pop-up geblokkeerd. Sta pop-ups toe en probeer opnieuw.'};
+        return {
+          ok: false,
+          error: tr(
+            'Pop-up geblokkeerd. Sta pop-ups toe en probeer opnieuw.',
+            'Pop-up blocked. Allow pop-ups and try again.',
+          ),
+        };
       }
-      return {ok: false, error: 'Kon Google-account niet koppelen.'};
+      return {ok: false, error: tr('Kon Google-account niet koppelen.', 'Could not link Google account.')};
     }
   }, []);
 
@@ -3485,12 +3576,17 @@ export function useTalkChat() {
       });
       const data = (await res.json().catch(() => ({}))) as {error?: string};
       if (!res.ok) {
-        return {ok: false, error: data.error || 'Kon Google niet ontkoppelen.'};
+        return {
+          ok: false,
+          error: data.error
+            ? translateServerMessage(data.error)
+            : tr('Kon Google niet ontkoppelen.', 'Could not unlink Google account.'),
+        };
       }
       setGoogleEmail(null);
       return {ok: true};
     } catch {
-      return {ok: false, error: 'Verbindingsfout bij ontkoppelen.'};
+      return {ok: false, error: tr('Verbindingsfout bij ontkoppelen.', 'Connection error while unlinking.')};
     }
   }, []);
 
@@ -3528,14 +3624,22 @@ export function useTalkChat() {
           error?: string;
         };
         if (!res.ok) {
-          return {ok: false, error: data.error || 'Naam wijzigen mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Naam wijzigen mislukt.', 'Could not change name.'),
+          };
         }
         if (data.name) {
           setSenderNameState(data.name);
         }
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij wijzigen van naam.'};
+        return {
+          ok: false,
+          error: tr('Verbindingsfout bij wijzigen van naam.', 'Connection error while changing name.'),
+        };
       }
     },
     [],
@@ -3554,12 +3658,23 @@ export function useTalkChat() {
         });
         const data = (await res.json().catch(() => ({}))) as {error?: string};
         if (!res.ok) {
-          return {ok: false, error: data.error || 'Wachtwoord wijzigen mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Wachtwoord wijzigen mislukt.', 'Could not change password.'),
+          };
         }
         setHasPassword(true);
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij wijzigen van wachtwoord.'};
+        return {
+          ok: false,
+          error: tr(
+            'Verbindingsfout bij wijzigen van wachtwoord.',
+            'Connection error while changing password.',
+          ),
+        };
       }
     },
     [],
@@ -3581,7 +3696,12 @@ export function useTalkChat() {
           error?: string;
         };
         if (!res.ok || !data.avatarUrl) {
-          return {ok: false, error: data.error || 'Uploaden van profielfoto mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Uploaden van profielfoto mislukt.', 'Could not upload profile picture.'),
+          };
         }
         if (senderNameRef.current) {
           setProfiles((prev) => ({
@@ -3591,7 +3711,13 @@ export function useTalkChat() {
         }
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij uploaden van profielfoto.'};
+        return {
+          ok: false,
+          error: tr(
+            'Verbindingsfout bij uploaden van profielfoto.',
+            'Connection error while uploading profile picture.',
+          ),
+        };
       }
     },
     [],
@@ -3606,7 +3732,12 @@ export function useTalkChat() {
       });
       const data = (await res.json().catch(() => ({}))) as {error?: string};
       if (!res.ok) {
-        return {ok: false, error: data.error || 'Verwijderen mislukt.'};
+        return {
+          ok: false,
+          error: data.error
+            ? translateServerMessage(data.error)
+            : tr('Verwijderen mislukt.', 'Could not remove.'),
+        };
       }
       if (senderNameRef.current) {
         setProfiles((prev) => {
@@ -3617,7 +3748,13 @@ export function useTalkChat() {
       }
       return {ok: true};
     } catch {
-      return {ok: false, error: 'Verbindingsfout bij verwijderen van profielfoto.'};
+      return {
+        ok: false,
+        error: tr(
+          'Verbindingsfout bij verwijderen van profielfoto.',
+          'Connection error while removing profile picture.',
+        ),
+      };
     }
   }, []);
 
@@ -3633,7 +3770,12 @@ export function useTalkChat() {
       });
       const data = (await res.json().catch(() => ({}))) as {bio?: string; error?: string};
       if (!res.ok) {
-        return {ok: false, error: data.error || 'Bio opslaan mislukt.'};
+        return {
+          ok: false,
+          error: data.error
+            ? translateServerMessage(data.error)
+            : tr('Bio opslaan mislukt.', 'Could not save bio.'),
+        };
       }
       if (senderNameRef.current) {
         const lower = senderNameRef.current.trim().toLowerCase();
@@ -3650,7 +3792,10 @@ export function useTalkChat() {
       }
       return {ok: true};
     } catch {
-      return {ok: false, error: 'Verbindingsfout bij opslaan van bio.'};
+      return {
+        ok: false,
+        error: tr('Verbindingsfout bij opslaan van bio.', 'Connection error while saving bio.'),
+      };
     }
   }, []);
 
@@ -3670,7 +3815,12 @@ export function useTalkChat() {
           error?: string;
         };
         if (!res.ok || !data.chat) {
-          return {ok: false, error: data.error || 'Kon chat niet starten.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Kon chat niet starten.', 'Could not start chat.'),
+          };
         }
         const targetChat = data.chat;
         if (!chatsRef.current.some((c) => c.id === targetChat.id)) {
@@ -3679,7 +3829,10 @@ export function useTalkChat() {
         setActiveChatId(targetChat.id);
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij aanmaken van chat.'};
+        return {
+          ok: false,
+          error: tr('Verbindingsfout bij aanmaken van chat.', 'Connection error while creating chat.'),
+        };
       }
     },
     [],
@@ -3691,7 +3844,7 @@ export function useTalkChat() {
       const targetLower = cleaned.toLowerCase();
       const myLower = senderNameRef.current.trim().toLowerCase();
       if (!cleaned || !myLower || targetLower === myLower) {
-        return {ok: false, error: 'Ongeldige gebruiker.'};
+        return {ok: false, error: tr('Ongeldige gebruiker.', 'Invalid user.')};
       }
       const existing = chatsRef.current.find(
         (c) =>
@@ -3772,12 +3925,23 @@ export function useTalkChat() {
           error?: string;
         };
         if (!res.ok || !data.chat) {
-          return {ok: false, error: data.error || 'Groepsnaam opslaan mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Groepsnaam opslaan mislukt.', 'Could not save group name.'),
+          };
         }
         setChats((prev) => prev.map((c) => (c.id === chatId ? data.chat! : c)));
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij wijzigen van groepsnaam.'};
+        return {
+          ok: false,
+          error: tr(
+            'Verbindingsfout bij wijzigen van groepsnaam.',
+            'Connection error while updating group name.',
+          ),
+        };
       }
     },
     [],
@@ -3799,12 +3963,23 @@ export function useTalkChat() {
           error?: string;
         };
         if (!res.ok || !data.chat) {
-          return {ok: false, error: data.error || 'Groepsfoto opslaan mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Groepsfoto opslaan mislukt.', 'Could not save group photo.'),
+          };
         }
         setChats((prev) => prev.map((c) => (c.id === chatId ? data.chat! : c)));
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij uploaden van groepsfoto.'};
+        return {
+          ok: false,
+          error: tr(
+            'Verbindingsfout bij uploaden van groepsfoto.',
+            'Connection error while uploading group photo.',
+          ),
+        };
       }
     },
     [],
@@ -3823,12 +3998,23 @@ export function useTalkChat() {
           error?: string;
         };
         if (!res.ok || !data.chat) {
-          return {ok: false, error: data.error || 'Groepsfoto verwijderen mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Groepsfoto verwijderen mislukt.', 'Could not remove group photo.'),
+          };
         }
         setChats((prev) => prev.map((c) => (c.id === chatId ? data.chat! : c)));
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij verwijderen van groepsfoto.'};
+        return {
+          ok: false,
+          error: tr(
+            'Verbindingsfout bij verwijderen van groepsfoto.',
+            'Connection error while removing group photo.',
+          ),
+        };
       }
     },
     [],
@@ -3850,14 +4036,20 @@ export function useTalkChat() {
       if (isGuestRef.current) {
         if (items.length > 0) {
           setErrorMessage(
-            'Zonder account kun je geen foto’s, video’s, audioberichten of bestanden versturen. Log in om media te delen.',
+            tr(
+              'Zonder account kun je geen foto’s, video’s, audioberichten of bestanden versturen. Log in om media te delen.',
+              'You cannot send photos, videos, voice messages, or files without an account. Sign in to share media.',
+            ),
           );
           return null;
         }
         const currentLimits = guestLimitsRef.current;
         if (currentLimits && currentLimits.messagesUsed >= currentLimits.maxMessages) {
           setErrorMessage(
-            'Dagelijkse limiet bereikt: zonder account kun je maximaal 3 berichten per dag sturen. Log in voor onbeperkt chatten.',
+            tr(
+              'Dagelijkse limiet bereikt: zonder account kun je maximaal 3 berichten per dag sturen. Log in voor onbeperkt chatten.',
+              'Daily limit reached: without an account you can send up to 3 messages per day. Sign in for unlimited chat.',
+            ),
           );
           return null;
         }
@@ -3866,7 +4058,12 @@ export function useTalkChat() {
       const id = generateId();
       const targetChatId = activeChatIdRef.current || 'public';
       if (frozenChatIdsRef.current.has(targetChatId)) {
-        setErrorMessage('Deze chat is bevroren omdat een van jullie de ander heeft geblokkeerd.');
+        setErrorMessage(
+          tr(
+            'Deze chat is bevroren omdat een van jullie de ander heeft geblokkeerd.',
+            'This chat is frozen because one of you blocked the other.',
+          ),
+        );
         return null;
       }
       const now = Date.now();
@@ -3961,7 +4158,12 @@ export function useTalkChat() {
             delete next[id];
             return next;
           });
-          setErrorMessage('Een of meer bestanden konden niet worden verzonden.');
+          setErrorMessage(
+            tr(
+              'Een of meer bestanden konden niet worden verzonden.',
+              'One or more files could not be sent.',
+            ),
+          );
         });
 
       return id;
@@ -3973,7 +4175,10 @@ export function useTalkChat() {
     (sticker: UserSticker): string | null => {
       if (isGuestRef.current) {
         setErrorMessage(
-          'Zonder account kun je geen stickers of afbeeldingen versturen. Log in om stickers te delen.',
+          tr(
+            'Zonder account kun je geen stickers of afbeeldingen versturen. Log in om stickers te delen.',
+            'You cannot send stickers or images without an account. Sign in to share stickers.',
+          ),
         );
         return null;
       }
@@ -3985,7 +4190,12 @@ export function useTalkChat() {
       const id = generateId();
       const targetChatId = activeChatIdRef.current || 'public';
       if (frozenChatIdsRef.current.has(targetChatId)) {
-        setErrorMessage('Deze chat is bevroren omdat een van jullie de ander heeft geblokkeerd.');
+        setErrorMessage(
+          tr(
+            'Deze chat is bevroren omdat een van jullie de ander heeft geblokkeerd.',
+            'This chat is frozen because one of you blocked the other.',
+          ),
+        );
         return null;
       }
       sentFromThisTabRef.current.add(id);
@@ -4072,7 +4282,10 @@ export function useTalkChat() {
         }
 
         if (res.status === 413) {
-          return {ok: false, error: 'Stickerbestand is te groot voor de server.'};
+          return {
+            ok: false,
+            error: tr('Stickerbestand is te groot voor de server.', 'Sticker file is too large for the server.'),
+          };
         }
 
         const rawText = await res.text().catch(() => '');
@@ -4088,7 +4301,12 @@ export function useTalkChat() {
         if (!res.ok || !data.sticker) {
           return {
             ok: false,
-            error: data.error || `Sticker opslaan mislukt (status ${res.status}).`,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr(
+                  `Sticker opslaan mislukt (status ${res.status}).`,
+                  `Could not save sticker (status ${res.status}).`,
+                ),
           };
         }
         const savedSticker = data.sticker;
@@ -4104,7 +4322,10 @@ export function useTalkChat() {
         });
         return {ok: true, sticker: savedSticker};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij opslaan van sticker.'};
+        return {
+          ok: false,
+          error: tr('Verbindingsfout bij opslaan van sticker.', 'Connection error while saving sticker.'),
+        };
       }
     },
     [],
@@ -4115,7 +4336,13 @@ export function useTalkChat() {
       attachment: MediaAttachment,
     ): Promise<{ok: boolean; alreadySaved?: boolean; error?: string}> => {
       if (!attachment.url || !attachment.url.startsWith('/uploads/')) {
-        return {ok: false, error: 'Even wachten tot de sticker klaar is met uploaden.'};
+        return {
+          ok: false,
+          error: tr(
+            'Even wachten tot de sticker klaar is met uploaden.',
+            'Please wait until the sticker finishes uploading.',
+          ),
+        };
       }
       try {
         const res = await fetch('/api/stickers/from-attachment', {
@@ -4146,7 +4373,12 @@ export function useTalkChat() {
         if (!res.ok || !data.sticker) {
           return {
             ok: false,
-            error: data.error || `Kon sticker niet opslaan (status ${res.status}).`,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr(
+                  `Kon sticker niet opslaan (status ${res.status}).`,
+                  `Could not save sticker (status ${res.status}).`,
+                ),
           };
         }
         const savedSticker = data.sticker;
@@ -4162,7 +4394,10 @@ export function useTalkChat() {
         });
         return {ok: true, alreadySaved: Boolean(data.alreadySaved)};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij opslaan van sticker.'};
+        return {
+          ok: false,
+          error: tr('Verbindingsfout bij opslaan van sticker.', 'Connection error while saving sticker.'),
+        };
       }
     },
     [],
@@ -4389,11 +4624,19 @@ export function useTalkChat() {
         });
         const data = (await res.json().catch(() => ({}))) as {error?: string};
         if (!res.ok) {
-          return {ok: false, error: data.error || 'Kon gebruiker niet melden.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Kon gebruiker niet melden.', 'Could not report user.'),
+          };
         }
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij het melden.'};
+        return {
+          ok: false,
+          error: tr('Verbindingsfout bij het melden.', 'Connection error while reporting.'),
+        };
       }
     },
     [],
@@ -4415,14 +4658,22 @@ export function useTalkChat() {
           error?: string;
         };
         if (!res.ok) {
-          return {ok: false, error: data.error || 'Blokkeren mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Blokkeren mislukt.', 'Could not block user.'),
+          };
         }
         if (Array.isArray(data.blockedUsers)) {
           setBlockedUsers(data.blockedUsers);
         }
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij blokkeren.'};
+        return {
+          ok: false,
+          error: tr('Verbindingsfout bij blokkeren.', 'Connection error while blocking.'),
+        };
       }
     },
     [],
@@ -4444,14 +4695,22 @@ export function useTalkChat() {
           error?: string;
         };
         if (!res.ok) {
-          return {ok: false, error: data.error || 'Deblokkeren mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Deblokkeren mislukt.', 'Could not unblock user.'),
+          };
         }
         if (Array.isArray(data.blockedUsers)) {
           setBlockedUsers(data.blockedUsers);
         }
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij deblokkeren.'};
+        return {
+          ok: false,
+          error: tr('Verbindingsfout bij deblokkeren.', 'Connection error while unblocking.'),
+        };
       }
     },
     [],
@@ -4542,13 +4801,21 @@ export function useTalkChat() {
       });
       const data = (await res.json().catch(() => ({}))) as {error?: string};
       if (!res.ok) {
-        return {ok: false, error: data.error || 'Openzetten mislukt.'};
+        return {
+          ok: false,
+          error: data.error
+            ? translateServerMessage(data.error)
+            : tr('Openzetten mislukt.', 'Could not unblock account.'),
+        };
       }
       await fetchAdminUsers();
       await fetchUnblockRequests();
       return {ok: true};
     } catch {
-      return {ok: false, error: 'Verbindingsfout bij openzetten.'};
+      return {
+        ok: false,
+        error: tr('Verbindingsfout bij openzetten.', 'Connection error while unblocking account.'),
+      };
     }
   }, [fetchAdminUsers, fetchUnblockRequests]);
 
@@ -4561,7 +4828,12 @@ export function useTalkChat() {
       });
       const data = (await res.json().catch(() => ({}))) as {request?: UnblockRequest; error?: string};
       if (!res.ok) {
-        return {ok: false, error: data.error || 'Afwijzen mislukt.'};
+        return {
+          ok: false,
+          error: data.error
+            ? translateServerMessage(data.error)
+            : tr('Afwijzen mislukt.', 'Could not reject request.'),
+        };
       }
       if (data.request) {
         setUnblockRequests((prev) =>
@@ -4572,7 +4844,10 @@ export function useTalkChat() {
       }
       return {ok: true};
     } catch {
-      return {ok: false, error: 'Verbindingsfout bij afwijzen.'};
+      return {
+        ok: false,
+        error: tr('Verbindingsfout bij afwijzen.', 'Connection error while rejecting request.'),
+      };
     }
   }, [fetchUnblockRequests]);
 
@@ -4610,12 +4885,20 @@ export function useTalkChat() {
         });
         const data = (await res.json().catch(() => ({}))) as {error?: string};
         if (!res.ok) {
-          return {ok: false, error: data.error || 'Verifiëren mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Verifiëren mislukt.', 'Could not update verification.'),
+          };
         }
         await fetchAdminUsers();
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij verifiëren.'};
+        return {
+          ok: false,
+          error: tr('Verbindingsfout bij verifiëren.', 'Connection error while updating verification.'),
+        };
       }
     },
     [fetchAdminUsers],
@@ -4634,12 +4917,20 @@ export function useTalkChat() {
         });
         const data = (await res.json().catch(() => ({}))) as {error?: string};
         if (!res.ok) {
-          return {ok: false, error: data.error || 'Blokkeren mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Blokkeren mislukt.', 'Could not update block status.'),
+          };
         }
         await fetchAdminUsers();
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij blokkeren.'};
+        return {
+          ok: false,
+          error: tr('Verbindingsfout bij blokkeren.', 'Connection error while updating block status.'),
+        };
       }
     },
     [fetchAdminUsers],
@@ -4658,13 +4949,21 @@ export function useTalkChat() {
         });
         const data = (await res.json().catch(() => ({}))) as {error?: string};
         if (!res.ok) {
-          return {ok: false, error: data.error || 'Verwijderen mislukt.'};
+          return {
+            ok: false,
+            error: data.error
+              ? translateServerMessage(data.error)
+              : tr('Verwijderen mislukt.', 'Could not delete user.'),
+          };
         }
         await fetchAdminUsers();
         await fetchReports();
         return {ok: true};
       } catch {
-        return {ok: false, error: 'Verbindingsfout bij verwijderen.'};
+        return {
+          ok: false,
+          error: tr('Verbindingsfout bij verwijderen.', 'Connection error while deleting user.'),
+        };
       }
     },
     [fetchAdminUsers, fetchReports],

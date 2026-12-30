@@ -1,6 +1,7 @@
 import {Maximize2, Minimize2, Pause, Play, Volume2, VolumeX} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {type CSSProperties, type MouseEvent, useEffect, useRef, useState} from 'react';
+import {useLanguage} from '../i18n/index.tsx';
 import {
   EASE_ARCHITECTURAL,
   TRANSITION_MICRO_CONTROL,
@@ -27,6 +28,7 @@ function formatDuration(seconds: number): string {
 }
 
 export function SimpleVideoPlayer({src, autoPlay = false, className = '', style}: SimpleVideoPlayerProps) {
+  const {t} = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -209,7 +211,7 @@ export function SimpleVideoPlayer({src, autoPlay = false, className = '', style}
       >
         <div
           role="slider"
-          aria-label="Videovoortgang"
+          aria-label={t('Videovoortgang', 'Video progress')}
           aria-valuemin={0}
           aria-valuemax={Math.round(duration)}
           aria-valuenow={Math.round(currentTime)}
@@ -234,7 +236,7 @@ export function SimpleVideoPlayer({src, autoPlay = false, className = '', style}
                 e.stopPropagation();
                 togglePlay();
               }}
-              aria-label={isPlaying ? 'Pauzeren' : 'Afspelen'}
+              aria-label={isPlaying ? t('Pauzeren', 'Pause') : t('Afspelen', 'Play')}
               className="w-8 h-8 flex items-center justify-center rounded-full text-white hover:bg-white/15 transition-colors duration-150"
             >
               <AnimatePresence mode="wait" initial={false}>
@@ -306,8 +308,8 @@ export function SimpleVideoPlayer({src, autoPlay = false, className = '', style}
                 e.stopPropagation();
                 setShowSpeedMenu((prev) => !prev);
               }}
-              aria-label="Afspeelsnelheid"
-              title="Afspeelsnelheid"
+              aria-label={t('Afspeelsnelheid', 'Playback speed')}
+              title={t('Afspeelsnelheid', 'Playback speed')}
               className="h-8 px-2 flex items-center justify-center rounded-full text-xs font-medium tabular-nums text-white hover:bg-white/15 transition-colors duration-150"
             >
               {playbackRate}x
@@ -318,7 +320,7 @@ export function SimpleVideoPlayer({src, autoPlay = false, className = '', style}
               whileTap={{scale: 0.92}}
               transition={{duration: 0.14, ease: EASE_ARCHITECTURAL}}
               onClick={toggleMute}
-              aria-label={isMuted ? 'Geluid aan' : 'Geluid uit'}
+              aria-label={isMuted ? t('Geluid aan', 'Unmute') : t('Geluid uit', 'Mute')}
               className="w-8 h-8 flex items-center justify-center rounded-full text-white hover:bg-white/15 transition-colors duration-150"
             >
               <AnimatePresence mode="wait" initial={false}>
@@ -353,7 +355,11 @@ export function SimpleVideoPlayer({src, autoPlay = false, className = '', style}
               whileTap={{scale: 0.92}}
               transition={{duration: 0.14, ease: EASE_ARCHITECTURAL}}
               onClick={(e) => void toggleFullscreen(e)}
-              aria-label={isFullscreen ? 'Volledig scherm sluiten' : 'Volledig scherm'}
+              aria-label={
+                isFullscreen
+                  ? t('Volledig scherm sluiten', 'Exit fullscreen')
+                  : t('Volledig scherm', 'Fullscreen')
+              }
               className="w-8 h-8 flex items-center justify-center rounded-full text-white hover:bg-white/15 transition-colors duration-150"
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}

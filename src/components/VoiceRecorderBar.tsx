@@ -1,6 +1,7 @@
 import {ArrowUp, Pause, Play, Square, Trash2} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState} from 'react';
+import {tr, useLanguage} from '../i18n/index.tsx';
 import {
   downsampleWaveform,
   formatAudioDuration,
@@ -73,19 +74,34 @@ function resolveRecordedAudioMeta(
 
 function mapMicErrorMessage(err: unknown): string {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-    return 'Spraakopname wordt niet ondersteund in deze browser.';
+    return tr(
+      'Spraakopname wordt niet ondersteund in deze browser.',
+      'Voice recording is not supported in this browser.',
+    );
   }
   const name = err instanceof Error ? err.name : '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    return 'Microfoontoegang is geweigerd. Sta toegang tot je microfoon toe in de browserinstellingen.';
+    return tr(
+      'Microfoontoegang is geweigerd. Sta toegang tot je microfoon toe in de browserinstellingen.',
+      'Microphone access was denied. Allow microphone access in your browser settings.',
+    );
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-    return 'Er is geen microfoon gevonden op dit apparaat.';
+    return tr(
+      'Er is geen microfoon gevonden op dit apparaat.',
+      'No microphone was found on this device.',
+    );
   }
   if (name === 'NotReadableError' || name === 'TrackStartError') {
-    return 'De microfoon is al in gebruik door een andere app of tab.';
+    return tr(
+      'De microfoon is al in gebruik door een andere app of tab.',
+      'The microphone is already in use by another app or tab.',
+    );
   }
-  return 'Kon de microfoon niet starten. Probeer het opnieuw.';
+  return tr(
+    'Kon de microfoon niet starten. Probeer het opnieuw.',
+    'Could not start the microphone. Please try again.',
+  );
 }
 
 export function VoiceRecorderBar({
@@ -93,6 +109,7 @@ export function VoiceRecorderBar({
   onSendAudioFile,
   onError,
 }: VoiceRecorderBarProps) {
+  const {t} = useLanguage();
   const [phase, setPhase] = useState<'starting' | 'recording' | 'review'>('starting');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [liveBars, setLiveBars] = useState<number[]>(() =>
@@ -157,7 +174,12 @@ export function VoiceRecorderBar({
 
     const start = async () => {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-        onErrorRef.current('Spraakopname wordt niet ondersteund in deze browser.');
+        onErrorRef.current(
+          tr(
+            'Spraakopname wordt niet ondersteund in deze browser.',
+            'Voice recording is not supported in this browser.',
+          ),
+        );
         onCancelRef.current();
         return;
       }
@@ -209,12 +231,14 @@ export function VoiceRecorderBar({
           const blob = new Blob(chunksRef.current, {type: resolved.cleanMime});
           chunksRef.current = [];
           if (blob.size === 0) {
-            onErrorRef.current('Opname was leeg. Probeer het opnieuw.');
+            onErrorRef.current(
+              tr('Opname was leeg. Probeer het opnieuw.', 'Recording was empty. Please try again.'),
+            );
             onCancelRef.current();
             return;
           }
 
-          const fileName = `Spraakbericht-${Date.now()}${resolved.ext}`;
+          const fileName = `Voice-message-${Date.now()}${resolved.ext}`;
           const file = new File([blob], fileName, {type: resolved.cleanMime});
           const previewUrl = URL.createObjectURL(file);
           previewUrlRef.current = previewUrl;
@@ -358,7 +382,7 @@ export function VoiceRecorderBar({
       try {
         await audio.play();
       } catch {
-        onError('Kon de opname niet afspelen.');
+        onError(tr('Kon de opname niet afspelen.', 'Could not play the recording.'));
       }
     } else {
       audio.pause();
@@ -464,8 +488,8 @@ export function VoiceRecorderBar({
         whileTap={{scale: 0.9}}
         transition={TRANSITION_MICRO_CONTROL}
         onClick={handleDiscard}
-        aria-label="Opname verwijderen"
-        title="Verwijderen"
+        aria-label={t('Opname verwijderen', 'Delete recording')}
+        title={t('Verwijderen', 'Delete')}
         className="h-10 w-10 sm:h-[44px] sm:w-[44px] rounded-full flex items-center justify-center text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition-colors duration-150 shrink-0"
       >
         <Trash2 className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
@@ -493,7 +517,7 @@ export function VoiceRecorderBar({
 
             <div
               className="flex-1 min-w-0 h-8 flex items-center gap-[2.5px] overflow-hidden"
-              aria-label="Live geluidsgolf"
+              aria-label={t('Live geluidsgolf', 'Live waveform')}
             >
               {liveBars.map((level, i) => (
                 <div
@@ -532,8 +556,12 @@ export function VoiceRecorderBar({
               whileTap={{scale: 0.9}}
               transition={TRANSITION_MICRO_CONTROL}
               onClick={() => void handleTogglePreviewPlay()}
-              aria-label={isPlayingPreview ? 'Voorbeluistering pauzeren' : 'Opname beluisteren'}
-              title={isPlayingPreview ? 'Pauzeren' : 'Beluisteren'}
+              aria-label={
+                isPlayingPreview
+                  ? t('Voorbeluistering pauzeren', 'Pause preview')
+                  : t('Opname beluisteren', 'Play recording')
+              }
+              title={isPlayingPreview ? t('Pauzeren', 'Pause') : t('Beluisteren', 'Listen')}
               className="w-9 h-9 rounded-full bg-neutral-800 hover:bg-neutral-700 text-white flex items-center justify-center shrink-0 transition-colors"
             >
               {isPlayingPreview ? (
@@ -547,7 +575,7 @@ export function VoiceRecorderBar({
               ref={previewWaveRef}
               role="slider"
               tabIndex={0}
-              aria-label="Opname terugluisteren"
+              aria-label={t('Opname terugluisteren', 'Scrub recording')}
               aria-valuemin={0}
               aria-valuemax={Math.round(resolvedReviewDuration)}
               aria-valuenow={Math.round(previewTime)}
@@ -588,8 +616,8 @@ export function VoiceRecorderBar({
           transition={TRANSITION_MICRO_CONTROL}
           onClick={stopRecordingToReview}
           disabled={phase === 'starting'}
-          aria-label="Opname stoppen en beluisteren"
-          title="Stoppen & beluisteren"
+          aria-label={t('Opname stoppen en beluisteren', 'Stop and preview recording')}
+          title={t('Stoppen & beluisteren', 'Stop & preview')}
           className="h-10 w-10 sm:h-[44px] sm:w-[44px] rounded-full bg-white text-black hover:bg-neutral-200 disabled:bg-neutral-800 disabled:text-neutral-600 flex items-center justify-center transition-colors duration-150 shrink-0"
         >
           <Square className="w-3.5 h-3.5 fill-current" />
@@ -602,8 +630,8 @@ export function VoiceRecorderBar({
           animate={{scale: 1, opacity: 1}}
           transition={TRANSITION_MICRO_CONTROL}
           onClick={handleSend}
-          aria-label="Audiobericht versturen"
-          title="Verstuur audiobericht"
+          aria-label={t('Audiobericht versturen', 'Send voice message')}
+          title={t('Verstuur audiobericht', 'Send voice message')}
           className="h-10 w-10 sm:h-[44px] sm:w-[44px] rounded-full bg-white text-black hover:bg-neutral-200 flex items-center justify-center transition-colors duration-150 shrink-0"
         >
           <ArrowUp className="w-5 h-5" />

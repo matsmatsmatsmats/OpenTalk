@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {tr, translateServerMessage, useLanguage} from '../i18n/index.tsx';
 import {
   TRANSITION_BACKDROP,
   TRANSITION_LIGHTBOX_FRAME,
@@ -39,6 +40,7 @@ type StyleId = 'none' | 'handheld' | 'photorealistic' | 'sticker' | '3d-render' 
 interface StyleOption {
   id: StyleId;
   label: string;
+  labelEn: string;
   imageSrc?: string;
 }
 
@@ -46,30 +48,36 @@ const STYLES: StyleOption[] = [
   {
     id: 'none',
     label: 'Geen stijl',
+    labelEn: 'No style',
   },
   {
     id: 'handheld',
     label: 'Handheld foto',
+    labelEn: 'Handheld photo',
     imageSrc: '/assets/aistudio/image_39145810.jpg',
   },
   {
     id: 'photorealistic',
     label: 'Fotorealistisch',
+    labelEn: 'Photorealistic',
     imageSrc: '/assets/aistudio/image_918d4aa5.jpg',
   },
   {
     id: 'sticker',
     label: 'Sticker',
+    labelEn: 'Sticker',
     imageSrc: '/assets/aistudio/image_77b4d6cf.jpg',
   },
   {
     id: '3d-render',
     label: '3D render',
+    labelEn: '3D render',
     imageSrc: '/assets/aistudio/image_edeeb0df.jpg',
   },
   {
     id: 'pixel-art',
     label: 'Pixel art',
+    labelEn: 'Pixel art',
     imageSrc: '/assets/aistudio/image_5f6ad666.jpg',
   },
 ];
@@ -261,6 +269,7 @@ export function AiImageGeneratorModal({
   onClose,
   onSelectGeneratedImage,
 }: AiImageGeneratorModalProps) {
+  const {t} = useLanguage();
   useEffect(() => {
     for (const style of STYLES) {
       if (style.imageSrc) {
@@ -457,7 +466,12 @@ export function AiImageGeneratorModal({
           } catch {
             // Non-JSON response
           }
-          throw new Error(errData.error || 'Genereren van afbeeldingen mislukt.');
+          throw new Error(
+            translateServerMessage(
+              errData.error,
+              'Failed to generate images.',
+            ) || tr('Genereren van afbeeldingen mislukt.', 'Failed to generate images.'),
+          );
         }
 
         if (contentType.includes('application/x-ndjson') && res.body) {
@@ -487,7 +501,12 @@ export function AiImageGeneratorModal({
               assignSlotImage(targetIdx, parsed.imageUrl);
               receivedCount += 1;
             } else if (parsed.type === 'error') {
-              throw new Error(parsed.error || 'Genereren van afbeeldingen mislukt.');
+              throw new Error(
+                translateServerMessage(
+                  parsed.error,
+                  'Failed to generate images.',
+                ) || tr('Genereren van afbeeldingen mislukt.', 'Failed to generate images.'),
+              );
             }
           };
 
@@ -512,7 +531,7 @@ export function AiImageGeneratorModal({
           }
 
           if (!controller.signal.aborted && receivedCount === 0) {
-            throw new Error('Genereren van afbeeldingen mislukt.');
+            throw new Error(tr('Genereren van afbeeldingen mislukt.', 'Failed to generate images.'));
           }
         } else {
           const data = (await res.json()) as {imageUrls?: string[]; error?: string};
@@ -520,7 +539,10 @@ export function AiImageGeneratorModal({
             return;
           }
           if (!Array.isArray(data.imageUrls) || data.imageUrls.length === 0) {
-            throw new Error(data.error || 'Genereren van afbeeldingen mislukt.');
+            throw new Error(
+              translateServerMessage(data.error, 'Failed to generate images.') ||
+                tr('Genereren van afbeeldingen mislukt.', 'Failed to generate images.'),
+            );
           }
           data.imageUrls.slice(0, SLOT_INDICES.length).forEach((url, idx) => {
             assignSlotImage(idx, url);
@@ -530,7 +552,11 @@ export function AiImageGeneratorModal({
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
           return;
         }
-        setError(err instanceof Error ? err.message : 'Genereren mislukt. Probeer het opnieuw.');
+        setError(
+          err instanceof Error
+            ? translateServerMessage(err.message, 'Generation failed. Please try again.')
+            : tr('Genereren mislukt. Probeer het opnieuw.', 'Generation failed. Please try again.'),
+        );
       } finally {
         readerRef.current = null;
         if (abortControllerRef.current === controller) {
@@ -581,20 +607,22 @@ export function AiImageGeneratorModal({
       onSelectGeneratedImage(file, prompt.trim());
       handleClose();
     } catch {
-      setError('Kon geselecteerde afbeelding niet verwerken.');
+      setError(tr('Kon geselecteerde afbeelding niet verwerken.', 'Could not process the selected image.'));
       setIsSubmittingSelection(false);
     }
   };
 
   const hasAnyImage = readyIndices.length > 0;
   const modalTitle =
-    purpose === 'background' ? 'Achtergrond genereren met AI' : 'Foto genereren met AI';
+    purpose === 'background'
+      ? t('Achtergrond genereren met AI', 'Generate background with AI')
+      : t('Foto genereren met AI', 'Generate image with AI');
   const primaryActionLabel =
     purpose === 'sticker'
-      ? 'Gebruiken als sticker'
+      ? t('Gebruiken als sticker', 'Use as sticker')
       : purpose === 'background'
-        ? 'Gebruiken als achtergrond'
-        : 'Foto gebruiken';
+        ? t('Gebruiken als achtergrond', 'Use as background')
+        : t('Foto gebruiken', 'Use image');
 
   return (
     <AnimatePresence>
@@ -603,7 +631,7 @@ export function AiImageGeneratorModal({
           key="ai-generator-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Foto genereren met AI"
+          aria-label={t('Foto genereren met AI', 'Generate image with AI')}
           initial={{opacity: 0}}
           animate={{opacity: 1}}
           exit={{opacity: 0}}
@@ -633,7 +661,7 @@ export function AiImageGeneratorModal({
               <button
                 type="button"
                 onClick={handleClose}
-                aria-label="Sluiten"
+                aria-label={t('Sluiten', 'Close')}
                 className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white flex items-center justify-center transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
               >
                 <X className="w-5 h-5 sm:w-4 sm:h-4" />
@@ -659,10 +687,13 @@ export function AiImageGeneratorModal({
                       }}
                       placeholder={
                         purpose === 'background'
-                          ? 'Beschrijf je achtergrond, bijv. modern kantoor of bergmeer...'
-                          : 'Beschrijf wat je wilt genereren...'
+                          ? t(
+                              'Beschrijf je achtergrond, bijv. modern kantoor of bergmeer...',
+                              'Describe your background, e.g. modern office or mountain lake...',
+                            )
+                          : t('Beschrijf wat je wilt genereren...', 'Describe what you want to generate...')
                       }
-                      aria-label="Beschrijving"
+                      aria-label={t('Beschrijving', 'Description')}
                       rows={2}
                       disabled={isGenerating}
                       className="w-full rounded-2xl bg-neutral-900/90 border border-neutral-800 focus:border-white px-4 py-3 pr-10 text-sm text-white placeholder-neutral-500 focus:outline-none transition-colors resize-none leading-relaxed disabled:opacity-60"
@@ -674,7 +705,7 @@ export function AiImageGeneratorModal({
                           setPrompt('');
                           promptInputRef.current?.focus();
                         }}
-                        aria-label="Tekst wissen"
+                        aria-label={t('Tekst wissen', 'Clear text')}
                         className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white flex items-center justify-center transition-colors"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -696,7 +727,7 @@ export function AiImageGeneratorModal({
                       className="w-full min-h-[46px] rounded-full bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
                     >
                       <X className="w-4 h-4" />
-                      <span>Annuleren</span>
+                      <span>{t('Annuleren', 'Cancel')}</span>
                     </motion.button>
                   ) : (
                     <motion.button
@@ -715,16 +746,21 @@ export function AiImageGeneratorModal({
                       ) : (
                         <Sparkles className="w-4 h-4" />
                       )}
-                      <span>{hasAnyImage ? 'Opnieuw genereren' : 'Genereer 2 foto\u2019s'}</span>
+                      <span>
+                        {hasAnyImage
+                          ? t('Opnieuw genereren', 'Regenerate')
+                          : t('Genereer 2 foto\u2019s', 'Generate 2 images')}
+                      </span>
                     </motion.button>
                   )}
                 </AnimatePresence>
               </div>
 
               {/* 2. Row of 6 style circles with style name below each circle */}
-              <div className="grid grid-cols-6 gap-1.5 sm:gap-3 shrink-0" role="radiogroup" aria-label="Stijl kiezen">
+              <div className="grid grid-cols-6 gap-1.5 sm:gap-3 shrink-0" role="radiogroup" aria-label={t('Stijl kiezen', 'Choose style')}>
                 {STYLES.map((style) => {
                   const isActive = selectedStyle === style.id;
+                  const styleLabel = t(style.label, style.labelEn);
                   return (
                     <button
                       key={style.id}
@@ -745,7 +781,7 @@ export function AiImageGeneratorModal({
                         {style.imageSrc ? (
                           <img
                             src={style.imageSrc}
-                            alt={style.label}
+                            alt={styleLabel}
                             className="w-full h-full object-cover"
                             draggable={false}
                           />
@@ -760,7 +796,7 @@ export function AiImageGeneratorModal({
                           isActive ? 'text-white font-semibold' : 'text-neutral-400 font-medium group-hover:text-neutral-200'
                         }`}
                       >
-                        {style.label}
+                        {styleLabel}
                       </span>
                     </button>
                   );
@@ -807,7 +843,7 @@ export function AiImageGeneratorModal({
                             onClick={() => setSelectedIndex(slot)}
                             onDoubleClick={() => void handleSelectImage(slot)}
                             aria-pressed={isSelected}
-                            aria-label={`Variatie ${slot + 1} selecteren`}
+                            aria-label={t(`Variatie ${slot + 1} selecteren`, `Select variation ${slot + 1}`)}
                             className="w-full h-full block text-left focus-visible:outline-none"
                           >
                             <motion.img
@@ -815,7 +851,7 @@ export function AiImageGeneratorModal({
                               animate={{opacity: 1, scale: 1}}
                               transition={TRANSITION_STUDIO_APERTURE}
                               src={imgUrl}
-                              alt={`Variatie ${slot + 1}`}
+                              alt={t(`Variatie ${slot + 1}`, `Variation ${slot + 1}`)}
                               className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                             />
                           </button>
@@ -843,7 +879,7 @@ export function AiImageGeneratorModal({
                                 setZoomDirection(1);
                                 setZoomedIndex(slot);
                               }}
-                              aria-label={`Variatie ${slot + 1} vergroten`}
+                              aria-label={t(`Variatie ${slot + 1} vergroten`, `Enlarge variation ${slot + 1}`)}
                               className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-black/70 hover:bg-black border border-white/15 text-white flex items-center justify-center transition-colors"
                             >
                               <Maximize2 className="w-3.5 h-3.5" />
@@ -887,9 +923,9 @@ export function AiImageGeneratorModal({
                     <Check className="w-4 h-4" />
                     <span>
                       {isSubmittingSelection
-                        ? 'Bezig...'
+                        ? t('Bezig...', 'Working...')
                         : selectedIndex === null
-                          ? 'Kies eerst een foto'
+                          ? t('Kies eerst een foto', 'Choose an image first')
                           : primaryActionLabel}
                     </span>
                   </button>
@@ -914,12 +950,12 @@ export function AiImageGeneratorModal({
                     className="flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-6 sm:py-4 border-b border-neutral-900 shrink-0"
                   >
                     <span className="text-sm font-semibold text-white">
-                      Variatie {zoomedIndex + 1}
+                      {t(`Variatie ${zoomedIndex + 1}`, `Variation ${zoomedIndex + 1}`)}
                     </span>
                     <button
                       type="button"
                       onClick={() => setZoomedIndex(null)}
-                      aria-label="Voorbeeld sluiten"
+                      aria-label={t('Voorbeeld sluiten', 'Close preview')}
                       className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white flex items-center justify-center transition-colors"
                     >
                       <X className="w-4 h-4" />
@@ -939,7 +975,7 @@ export function AiImageGeneratorModal({
                           setZoomDirection(-1);
                           setZoomedIndex(readyIndices[prevPos]);
                         }}
-                        aria-label="Vorige variatie"
+                        aria-label={t('Vorige variatie', 'Previous variation')}
                         className="absolute left-3 sm:left-5 z-10 w-11 h-11 rounded-full bg-black/75 hover:bg-neutral-900 border border-neutral-800 text-white flex items-center justify-center transition-colors"
                       >
                         <ChevronLeft className="w-5 h-5" />
@@ -955,7 +991,7 @@ export function AiImageGeneratorModal({
                         exit={{opacity: 0, x: zoomDirection * -20, scale: 0.99}}
                         transition={TRANSITION_LIGHTBOX_FRAME}
                         src={imageSlots[zoomedIndex]!}
-                        alt={`Variatie ${zoomedIndex + 1} groot voorbeeld`}
+                        alt={t(`Variatie ${zoomedIndex + 1} groot voorbeeld`, `Variation ${zoomedIndex + 1} large preview`)}
                         className="max-w-full max-h-full rounded-2xl object-contain border border-neutral-800"
                       />
                     </AnimatePresence>
@@ -969,7 +1005,7 @@ export function AiImageGeneratorModal({
                           setZoomDirection(1);
                           setZoomedIndex(readyIndices[nextPos]);
                         }}
-                        aria-label="Volgende variatie"
+                        aria-label={t('Volgende variatie', 'Next variation')}
                         className="absolute right-3 sm:right-5 z-10 w-11 h-11 rounded-full bg-black/75 hover:bg-neutral-900 border border-neutral-800 text-white flex items-center justify-center transition-colors"
                       >
                         <ChevronRight className="w-5 h-5" />
@@ -986,7 +1022,7 @@ export function AiImageGeneratorModal({
                       onClick={() => setZoomedIndex(null)}
                       className="min-h-[48px] px-5 rounded-full bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-white text-sm font-medium transition-colors"
                     >
-                      Terug
+                      {t('Terug', 'Back')}
                     </button>
                     <button
                       type="button"
@@ -995,7 +1031,7 @@ export function AiImageGeneratorModal({
                       className="flex-1 min-h-[48px] rounded-full bg-white hover:bg-neutral-200 text-black text-sm font-semibold transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
                     >
                       <Check className="w-4 h-4" />
-                      <span>{isSubmittingSelection ? 'Bezig...' : primaryActionLabel}</span>
+                      <span>{isSubmittingSelection ? t('Bezig...', 'Working...') : primaryActionLabel}</span>
                     </button>
                   </div>
                 </motion.div>

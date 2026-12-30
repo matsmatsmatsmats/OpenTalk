@@ -1,6 +1,7 @@
 import {Flag, Lock, MessageCircle, ShieldCheck, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {useEffect, useRef, useState} from 'react';
+import {useLanguage} from '../i18n/index.tsx';
 import type {BadgeColor} from '../types.ts';
 import {
   TRANSITION_BACKDROP,
@@ -41,6 +42,7 @@ export function UserProfileModal({
   onUnblockUser,
   onReportAndBlock,
 }: UserProfileModalProps) {
+  const {t} = useLanguage();
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isAvatarZoomed, setIsAvatarZoomed] = useState(false);
@@ -92,10 +94,10 @@ export function UserProfileModal({
       if (res.ok) {
         onClose();
       } else {
-        setError(res.error || 'Kon chat niet starten.');
+        setError(res.error || t('Kon chat niet starten.', 'Could not start chat.'));
       }
     } catch {
-      setError('Verbindingsfout bij het starten van de chat.');
+      setError(t('Verbindingsfout bij het starten van de chat.', 'Connection error while starting the chat.'));
     } finally {
       setIsBusy(false);
     }
@@ -112,10 +114,10 @@ export function UserProfileModal({
         ? await onUnblockUser?.(targetName)
         : await onBlockUser?.(targetName);
       if (res && !res.ok) {
-        setError(res.error || 'Actie mislukt.');
+        setError(res.error || t('Actie mislukt.', 'Action failed.'));
       }
     } catch {
-      setError('Verbindingsfout bij blokkeren.');
+      setError(t('Verbindingsfout bij blokkeren.', 'Connection error while blocking.'));
     } finally {
       setIsBusy(false);
     }
@@ -154,12 +156,12 @@ export function UserProfileModal({
             className="relative w-full h-dvh sm:h-auto sm:max-w-sm rounded-none sm:rounded-3xl border-0 sm:border sm:border-neutral-800 bg-black sm:bg-neutral-950 p-0 sm:p-7 shadow-none sm:shadow-2xl flex flex-col items-center text-center overflow-hidden"
           >
             <div className="flex sm:hidden w-full items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-neutral-900 shrink-0">
-              <span className="text-base font-bold tracking-tight text-white">Profiel</span>
+              <span className="text-base font-bold tracking-tight text-white">{t('Profiel', 'Profile')}</span>
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isBusy}
-                aria-label="Sluiten"
+                aria-label={t('Sluiten', 'Close')}
                 className="w-11 h-11 rounded-full bg-neutral-900 text-neutral-300 hover:text-white hover:bg-neutral-800 flex items-center justify-center transition-colors disabled:opacity-50"
               >
                 <X className="w-5 h-5" />
@@ -170,7 +172,7 @@ export function UserProfileModal({
               type="button"
               onClick={onClose}
               disabled={isBusy}
-              aria-label="Sluiten"
+              aria-label={t('Sluiten', 'Close')}
               className="hidden sm:flex absolute top-4 right-4 p-2 rounded-xl text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors disabled:opacity-50"
             >
               <X className="w-5 h-5" />
@@ -181,8 +183,8 @@ export function UserProfileModal({
                 <button
                   type="button"
                   onClick={() => setIsAvatarZoomed(true)}
-                  aria-label={`Profielfoto van ${targetName} in volledig beeld bekijken`}
-                  title="Klik om te vergroten"
+                  aria-label={t(`Profielfoto van ${targetName} in volledig beeld bekijken`, `View ${targetName}'s profile photo fullscreen`)}
+                  title={t('Klik om te vergroten', 'Click to zoom')}
                   className="rounded-full cursor-zoom-in transition-transform duration-150 hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                 >
                   <UserAvatar name={targetName} avatarUrl={targetAvatarUrl} size="xl" />
@@ -213,8 +215,8 @@ export function UserProfileModal({
                   <Lock className="w-4 h-4 shrink-0" />
                   <span>
                     {isBlockedByMe
-                      ? 'Je hebt deze gebruiker geblokkeerd. Jullie chat is bevroren tot je deblokkeert.'
-                      : 'Deze gebruiker heeft je geblokkeerd. Jullie chat is bevroren.'}
+                      ? t('Je hebt deze gebruiker geblokkeerd. Jullie chat is bevroren tot je deblokkeert.', 'You blocked this user. Your chat is frozen until you unblock them.')
+                      : t('Deze gebruiker heeft je geblokkeerd. Jullie chat is bevroren.', 'This user has blocked you. Your chat is frozen.')}
                   </span>
                 </div>
               )}
@@ -243,7 +245,13 @@ export function UserProfileModal({
                     className="w-full min-h-[48px] sm:min-h-[46px] rounded-full bg-white text-black hover:bg-neutral-200 disabled:opacity-50 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
-                    <span>{isBusy ? 'Chat openen...' : hasExistingDm && isBlockedEitherWay ? 'Bevroren chat openen' : 'Chat starten'}</span>
+                    <span>
+                      {isBusy
+                        ? t('Chat openen...', 'Opening chat...')
+                        : hasExistingDm && isBlockedEitherWay
+                          ? t('Bevroren chat openen', 'Open frozen chat')
+                          : t('Chat starten', 'Start chat')}
+                    </span>
                   </button>
                 )}
 
@@ -255,7 +263,7 @@ export function UserProfileModal({
                     className="w-full min-h-[48px] sm:min-h-[46px] rounded-full bg-neutral-900 border border-neutral-800 text-white hover:bg-neutral-800 disabled:opacity-50 text-sm font-medium flex items-center justify-center gap-2 transition-colors"
                   >
                     <ShieldCheck className="w-4 h-4 shrink-0" />
-                    <span>Deblokkeren</span>
+                    <span>{t('Deblokkeren', 'Unblock')}</span>
                   </button>
                 )}
 
@@ -270,7 +278,7 @@ export function UserProfileModal({
                   className="self-center mt-1 px-3 py-1.5 rounded-full text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/70 disabled:opacity-50 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Flag className="w-3.5 h-3.5 shrink-0" />
-                  <span>Melden &amp; blokkeren</span>
+                  <span>{t('Melden & blokkeren', 'Report & block')}</span>
                 </button>
               </div>
             </div>
@@ -283,7 +291,7 @@ export function UserProfileModal({
           key="user-avatar-lightbox"
           role="dialog"
           aria-modal="true"
-          aria-label={`Profielfoto van ${targetName}`}
+          aria-label={t(`Profielfoto van ${targetName}`, `${targetName}'s profile photo`)}
           initial={{opacity: 0}}
           animate={{opacity: 1}}
           exit={{opacity: 0}}
@@ -297,14 +305,14 @@ export function UserProfileModal({
               e.stopPropagation();
               setIsAvatarZoomed(false);
             }}
-            aria-label="Sluiten"
+            aria-label={t('Sluiten', 'Close')}
             className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 sm:top-6 sm:right-6 w-11 h-11 rounded-full bg-neutral-900/90 border border-neutral-800 text-neutral-200 hover:text-white hover:bg-neutral-800 flex items-center justify-center transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
           <motion.img
             src={targetAvatarUrl}
-            alt={`Profielfoto van ${targetName}`}
+            alt={t(`Profielfoto van ${targetName}`, `${targetName}'s profile photo`)}
             initial={{opacity: 0, scale: 0.92}}
             animate={{opacity: 1, scale: 1}}
             exit={{opacity: 0, scale: 0.94}}

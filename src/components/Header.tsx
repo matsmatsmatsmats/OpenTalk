@@ -1,5 +1,6 @@
 import {Flag, Lock, Menu, MoreVertical, PanelLeftOpen} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
+import {useLanguage} from '../i18n/index.tsx';
 import type {BadgeColor} from '../types.ts';
 import {EASE_APERTURE, TRANSITION_MICRO_CONTROL, TRANSITION_VIEW_CROSSFADE} from '../utils/motionPresets.ts';
 import {GuestBadge, VerifiedBadge} from './VerifiedBadge.tsx';
@@ -35,11 +36,12 @@ export function Header({
   onOpenGroupSettings,
   onReportUser,
 }: HeaderProps) {
+  const {t} = useLanguage();
   const dmLower = dmPartnerName?.trim().toLowerCase() ?? '';
   const canReportDmPartner = Boolean(
     !isGroupChat && dmPartnerName && onReportUser && dmLower !== 'mats' && dmLower !== 'admin',
   );
-  const onlineText = isConnected ? `${onlineCount} online` : 'Verbinden...';
+  const onlineText = isConnected ? `${onlineCount} online` : t('Verbinden...', 'Connecting...');
 
   return (
     <motion.header
@@ -53,8 +55,8 @@ export function Header({
           <button
             type="button"
             onClick={onToggleMobileSidebar}
-            aria-label="Chats openen"
-            title="Chats openen"
+            aria-label={t('Chats openen', 'Open chats')}
+            title={t('Chats openen', 'Open chats')}
             className="w-11 h-11 -ml-2 rounded-xl flex items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors md:hidden shrink-0"
           >
             <Menu className="w-5 h-5" />
@@ -64,8 +66,8 @@ export function Header({
           <button
             type="button"
             onClick={onToggleDesktopSidebar}
-            aria-label="Zijbalk openen"
-            title="Zijbalk openen"
+            aria-label={t('Zijbalk openen', 'Open sidebar')}
+            title={t('Zijbalk openen', 'Open sidebar')}
             className="hidden md:flex w-9 h-9 rounded-xl items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors shrink-0"
           >
             <PanelLeftOpen className="w-4.5 h-4.5" />
@@ -120,7 +122,7 @@ export function Header({
               )}
               {isDmFrozen && (
                 <span
-                  title="Chat bevroren"
+                  title={t('Chat bevroren', 'Chat frozen')}
                   className="inline-flex items-center gap-0.5 text-amber-400"
                 >
                   <Lock className="w-3 h-3" />
@@ -150,8 +152,8 @@ export function Header({
           <button
             type="button"
             onClick={onOpenGroupSettings}
-            aria-label="Groepsinstellingen"
-            title="Groepsnaam en profielfoto aanpassen"
+            aria-label={t('Groepsinstellingen', 'Group settings')}
+            title={t('Groepsnaam en profielfoto aanpassen', 'Edit group name and photo')}
             className="w-11 h-11 sm:w-9 sm:h-9 -mr-1.5 sm:mr-0 rounded-xl flex items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors shrink-0"
           >
             <MoreVertical className="w-5 h-5" />
@@ -160,8 +162,8 @@ export function Header({
           <button
             type="button"
             onClick={() => onReportUser(dmPartnerName)}
-            aria-label={`${dmPartnerName} melden`}
-            title={`${dmPartnerName} melden`}
+            aria-label={t(`${dmPartnerName} melden`, `Report ${dmPartnerName}`)}
+            title={t(`${dmPartnerName} melden`, `Report ${dmPartnerName}`)}
             className="w-11 h-11 sm:w-9 sm:h-9 -mr-1.5 sm:mr-0 rounded-xl flex items-center justify-center text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors shrink-0"
           >
             <Flag className="w-4 h-4" />

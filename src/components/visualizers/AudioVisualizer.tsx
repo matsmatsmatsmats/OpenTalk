@@ -1,6 +1,7 @@
 import {Music, Pause, Play, Volume2, VolumeX} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {getFileExtension} from '../../utils/fileTypes.ts';
+import {tr, useLanguage} from '../../i18n/index.tsx';
 
 interface AudioVisualizerProps {
   url: string;
@@ -29,6 +30,7 @@ export function AudioVisualizer({url, fileName}: AudioVisualizerProps) {
 }
 
 function WebAudioSpectrumVisualizer({url, fileName}: AudioVisualizerProps) {
+  const {t} = useLanguage();
   const audioRef = useRef<HTMLAudioElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -167,7 +169,14 @@ function WebAudioSpectrumVisualizer({url, fileName}: AudioVisualizerProps) {
       await audioCtxRef.current.resume().catch(() => {});
     }
     if (audio.paused) {
-      await audio.play().catch(() => setLoadError('Dit audioformaat wordt niet door je browser ondersteund.'));
+      await audio.play().catch(() =>
+        setLoadError(
+          t(
+            'Dit audioformaat wordt niet door je browser ondersteund.',
+            'This audio format is not supported by your browser.',
+          ),
+        ),
+      );
     } else {
       audio.pause();
     }
@@ -193,7 +202,14 @@ function WebAudioSpectrumVisualizer({url, fileName}: AudioVisualizerProps) {
           setDuration(e.currentTarget.duration);
           setLoadError(null);
         }}
-        onError={() => setLoadError('Dit audioformaat kon niet worden afgespeeld in de browser.')}
+        onError={() =>
+          setLoadError(
+            t(
+              'Dit audioformaat kon niet worden afgespeeld in de browser.',
+              'This audio format could not be played in the browser.',
+            ),
+          )
+        }
       />
 
       <div className="flex items-center gap-3">
@@ -202,7 +218,9 @@ function WebAudioSpectrumVisualizer({url, fileName}: AudioVisualizerProps) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-white truncate">{fileName}</p>
-          <p className="text-xs text-neutral-500">Live audio-spectrum visualizer</p>
+          <p className="text-xs text-neutral-500">
+            {t('Live audio-spectrum visualizer', 'Live audio spectrum visualizer')}
+          </p>
         </div>
       </div>
 
@@ -240,7 +258,7 @@ function WebAudioSpectrumVisualizer({url, fileName}: AudioVisualizerProps) {
         <button
           type="button"
           onClick={() => setMuted((m) => !m)}
-          aria-label={muted ? 'Geluid aan' : 'Dempen'}
+          aria-label={muted ? t('Geluid aan', 'Unmute') : t('Dempen', 'Mute')}
           className="w-10 h-10 rounded-full bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white flex items-center justify-center transition-colors"
         >
           {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -250,7 +268,7 @@ function WebAudioSpectrumVisualizer({url, fileName}: AudioVisualizerProps) {
           type="button"
           onClick={() => void togglePlay()}
           className="w-14 h-14 rounded-full bg-white text-black hover:bg-neutral-200 flex items-center justify-center transition-colors"
-          aria-label={isPlaying ? 'Pauzeren' : 'Afspelen'}
+          aria-label={isPlaying ? t('Pauzeren', 'Pause') : t('Afspelen', 'Play')}
         >
           {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-0.5 fill-black" />}
         </button>
@@ -285,7 +303,7 @@ function parseBasicMidi(buffer: ArrayBuffer): MidiSummary {
   const view = new DataView(buffer);
   const magic = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
   if (magic !== 'MThd' || buffer.byteLength < 14) {
-    throw new Error('Geen geldig MIDI-bestand.');
+    throw new Error(tr('Geen geldig MIDI-bestand.', 'Not a valid MIDI file.'));
   }
   const format = view.getUint16(8);
   const tracks = view.getUint16(10);
@@ -364,6 +382,7 @@ function parseBasicMidi(buffer: ArrayBuffer): MidiSummary {
 }
 
 function MidiVisualizer({url, fileName}: AudioVisualizerProps) {
+  const {t} = useLanguage();
   const [summary, setSummary] = useState<MidiSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -378,7 +397,7 @@ function MidiVisualizer({url, fileName}: AudioVisualizerProps) {
       })
       .catch(() => {
         if (!cancelled) {
-          setError('Kon MIDI-noten niet inlezen.');
+          setError(tr('Kon MIDI-noten niet inlezen.', 'Could not read MIDI notes.'));
         }
       });
     return () => {
@@ -396,11 +415,16 @@ function MidiVisualizer({url, fileName}: AudioVisualizerProps) {
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-white truncate">{fileName}</p>
-          <p className="text-xs text-neutral-500">MIDI Pianorol Visualisatie</p>
+          <p className="text-xs text-neutral-500">
+            {t('MIDI Pianorol Visualisatie', 'MIDI Piano Roll Visualization')}
+          </p>
         </div>
         {summary && (
           <span className="text-xs text-neutral-400 tabular-nums">
-            {summary.tracks} tracks · {summary.notes.length} noten
+            {t(
+              `${summary.tracks} tracks · ${summary.notes.length} noten`,
+              `${summary.tracks} tracks · ${summary.notes.length} notes`,
+            )}
           </span>
         )}
       </div>
@@ -410,7 +434,7 @@ function MidiVisualizer({url, fileName}: AudioVisualizerProps) {
           <div className="h-full flex items-center justify-center text-xs text-neutral-500">{error}</div>
         ) : !summary ? (
           <div className="h-full flex items-center justify-center text-xs text-neutral-500">
-            MIDI laden...
+            {t('MIDI laden...', 'Loading MIDI...')}
           </div>
         ) : (
           <svg viewBox="0 0 1000 256" preserveAspectRatio="none" className="w-full h-full">

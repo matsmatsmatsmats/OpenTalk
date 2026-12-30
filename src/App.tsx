@@ -21,6 +21,7 @@ import {UserProfileModal} from './components/UserProfileModal.tsx';
 import {getEffectiveBadgeColor, GuestBadge, VerifiedBadge} from './components/VerifiedBadge.tsx';
 import {useCallManager} from './hooks/useCallManager.ts';
 import {startFileUploadTask, type UploadTask, useTalkChat} from './hooks/useTalkChat.ts';
+import {useLanguage} from './i18n/index.tsx';
 import type {
   ActiveSendFlight,
   FlightRect,
@@ -59,6 +60,7 @@ function getLegalDocFromPath(pathname: string): LegalDocType | null {
 }
 
 export default function App() {
+  const {t} = useLanguage();
   useEffect(() => {
     preloadSelfieSegmenter();
     preloadU2NetpCutout();
@@ -420,10 +422,10 @@ export default function App() {
 
   const activeChatTitle = useMemo(() => {
     if (!activeChat) {
-      return 'De publieke groepschat';
+      return t('De publieke groepschat', 'The public group chat');
     }
     return getChatDisplayName(activeChat, senderName);
-  }, [activeChat, senderName]);
+  }, [activeChat, senderName, t]);
 
   const activeCallTitle = useMemo(() => {
     if (!activeCallChatId) {
@@ -431,10 +433,10 @@ export default function App() {
     }
     const callChat = chats.find((c) => c.id === activeCallChatId);
     if (!callChat) {
-      return 'De publieke groepschat';
+      return t('De publieke groepschat', 'The public group chat');
     }
     return getChatDisplayName(callChat, senderName);
-  }, [activeCallChatId, chats, senderName]);
+  }, [activeCallChatId, chats, senderName, t]);
 
   const activeChatOngoingCall = callsByChatId[activeChatId];
   const isActiveChatCallDeclined = Boolean(
@@ -564,12 +566,20 @@ export default function App() {
   const handleAddFiles = useCallback(
     (files: File[]) => {
       if (activeDmFreezeInfo?.isFrozen) {
-        setDropError('Deze chat is bevroren omdat een van jullie de ander heeft geblokkeerd.');
+        setDropError(
+          t(
+            'Deze chat is bevroren omdat een van jullie de ander heeft geblokkeerd.',
+            'This chat is frozen because one of you blocked the other.',
+          ),
+        );
         return;
       }
       if (isGuest) {
         setDropError(
-          'Zonder account kun je geen foto’s, video’s, audioberichten of bestanden versturen. Log in om media te delen.',
+          t(
+            'Zonder account kun je geen foto’s, video’s, audioberichten of bestanden versturen. Log in om media te delen.',
+            'Without an account you cannot send photos, videos, voice messages, or files. Sign in to share media.',
+          ),
         );
         return;
       }
@@ -623,7 +633,10 @@ export default function App() {
             if (err instanceof Error && err.message === 'ABORTED') {
               return;
             }
-            const msg = err instanceof Error ? err.message : 'Uploaden van media mislukt.';
+            const msg =
+              err instanceof Error
+                ? err.message
+                : t('Uploaden van media mislukt.', 'Failed to upload media.');
             setDropError(msg);
             setQueuedMedia((prev) => {
               const target = prev.find((q) => q.localId === item.localId);
@@ -636,7 +649,7 @@ export default function App() {
           });
       }
     }
-  }, [activeDmFreezeInfo?.isFrozen, isGuest]);
+  }, [activeDmFreezeInfo?.isFrozen, isGuest, t]);
 
   const handleRemoveQueuedMedia = useCallback((localId: string) => {
     const task = uploadTasksRef.current.get(localId);
@@ -686,7 +699,10 @@ export default function App() {
     ): boolean => {
       if (isGuest) {
         setDropError(
-          'Zonder account kun je geen audioberichten versturen. Log in om spraak op te nemen.',
+          t(
+            'Zonder account kun je geen audioberichten versturen. Log in om spraak op te nemen.',
+            'Without an account you cannot send voice messages. Sign in to record audio.',
+          ),
         );
         return false;
       }
@@ -723,7 +739,7 @@ export default function App() {
       }
       return false;
     },
-    [isGuest, launchFlight, sendMessage],
+    [isGuest, launchFlight, sendMessage, t],
   );
 
   const isModalBlockingChatDrop =
@@ -893,8 +909,10 @@ export default function App() {
                       <Phone className="w-3.5 h-3.5" />
                     </span>
                     <span className="text-xs font-medium text-neutral-200 truncate tabular-nums">
-                      Actief gesprek · {activeChatOngoingCall.participants.length}{' '}
-                      {activeChatOngoingCall.participants.length === 1 ? 'deelnemer' : 'deelnemers'}
+                      {t('Actief gesprek', 'Active call')} · {activeChatOngoingCall.participants.length}{' '}
+                      {activeChatOngoingCall.participants.length === 1
+                        ? t('deelnemer', 'participant')
+                        : t('deelnemers', 'participants')}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -905,7 +923,7 @@ export default function App() {
                         className="min-h-[34px] px-3.5 rounded-full bg-red-500/90 hover:bg-red-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
                       >
                         <PhoneOff className="w-3.5 h-3.5" />
-                        <span>Weigeren</span>
+                        <span>{t('Weigeren', 'Decline')}</span>
                       </button>
                     )}
                     <button
@@ -913,7 +931,7 @@ export default function App() {
                       onClick={() => void startOrJoinCall(activeChatId)}
                       className="min-h-[34px] px-4 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold transition-colors shrink-0"
                     >
-                      Deelnemen
+                      {t('Deelnemen', 'Join')}
                     </button>
                   </div>
                 </div>
@@ -1029,10 +1047,10 @@ export default function App() {
                   </span>
                   <span className="truncate font-medium">
                     {typingUsersForActiveChat.length === 1
-                      ? `${typingUsersForActiveChat[0]} is aan het typen`
+                      ? `${typingUsersForActiveChat[0]} ${t('is aan het typen', 'is typing')}`
                       : typingUsersForActiveChat.length === 2
-                        ? `${typingUsersForActiveChat[0]} en ${typingUsersForActiveChat[1]} zijn aan het typen`
-                        : `${typingUsersForActiveChat.length} mensen zijn aan het typen`}
+                        ? `${typingUsersForActiveChat[0]} ${t('en', 'and')} ${typingUsersForActiveChat[1]} ${t('zijn aan het typen', 'are typing')}`
+                        : `${typingUsersForActiveChat.length} ${t('mensen zijn aan het typen', 'people are typing')}`}
                   </span>
                 </div>
               </motion.div>
@@ -1254,7 +1272,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={dismissInAppNotification}
-                  aria-label="Melding sluiten"
+                  aria-label={t('Melding sluiten', 'Dismiss notification')}
                   className="shrink-0 rounded-lg p-1 text-neutral-400 transition hover:bg-neutral-800 hover:text-white"
                 >
                   <X className="h-4 w-4" />
@@ -1280,8 +1298,8 @@ export default function App() {
                 transition={TRANSITION_MICRO_CONTROL}
                 className="w-full max-w-md rounded-3xl border border-dashed border-white/60 bg-neutral-950 p-10 text-center"
               >
-                <p className="text-base font-semibold text-white">Sleep bestanden hierheen</p>
-                <p className="mt-1 text-xs text-neutral-400">Alle bestandstypen zonder groottelimiet</p>
+                <p className="text-base font-semibold text-white">{t('Sleep bestanden hierheen', 'Drop files here')}</p>
+                <p className="mt-1 text-xs text-neutral-400">{t('Alle bestandstypen zonder groottelimiet', 'All file types with no size limit')}</p>
               </motion.div>
             </motion.div>
           )}

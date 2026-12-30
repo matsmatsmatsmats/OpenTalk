@@ -1,5 +1,6 @@
 import {Plus, Search, X} from 'lucide-react';
 import {useMemo, useState} from 'react';
+import {useLanguage} from '../i18n/index.tsx';
 import {EMOJI_CATEGORIES, filterEmojis, QUICK_REACT_EMOJIS} from '../utils/emojis.ts';
 
 interface QuickEmojiBarProps {
@@ -13,12 +14,13 @@ export function QuickEmojiBar({
   onSelectEmoji,
   onExpand,
   selectedEmojis,
-  ariaLabel = 'Snelle emoji’s',
+  ariaLabel,
 }: QuickEmojiBarProps) {
+  const {t} = useLanguage();
   return (
     <div
       role="toolbar"
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t('Snelle emoji’s', 'Quick emojis')}
       className="inline-flex items-center gap-1 rounded-full border border-neutral-800 bg-neutral-950/95 backdrop-blur-md px-2 py-1.5 shadow-2xl"
     >
       {QUICK_REACT_EMOJIS.map((emoji) => {
@@ -49,8 +51,8 @@ export function QuickEmojiBar({
           e.stopPropagation();
           onExpand();
         }}
-        aria-label="Alle emoji’s bekijken"
-        title="Alle emoji’s"
+        aria-label={t('Alle emoji’s bekijken', 'Browse all emojis')}
+        title={t('Alle emoji’s', 'All emojis')}
         className="w-9 h-9 rounded-full flex items-center justify-center text-neutral-300 hover:text-white bg-neutral-900 hover:bg-neutral-800 transition-colors shrink-0"
       >
         <Plus className="w-4 h-4" />
@@ -70,6 +72,7 @@ export function FullEmojiPicker({
   onClose,
   selectedEmojis,
 }: FullEmojiPickerProps) {
+  const {t} = useLanguage();
   const [activeCategoryId, setActiveCategoryId] = useState(EMOJI_CATEGORIES[0].id);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -78,12 +81,13 @@ export function FullEmojiPicker({
     () => EMOJI_CATEGORIES.find((c) => c.id === activeCategoryId) ?? EMOJI_CATEGORIES[0],
     [activeCategoryId],
   );
+
   const displayedEmojis = searchQuery.trim() ? searchResults : activeCategory.emojis;
 
   return (
     <div
       role="dialog"
-      aria-label="Alle emoji’s"
+      aria-label={t('Alle emoji’s', 'All emojis')}
       onClick={(e) => e.stopPropagation()}
       className="w-[min(calc(100vw-1.5rem),21rem)] rounded-2xl border border-neutral-800 bg-neutral-950/95 backdrop-blur-md shadow-2xl overflow-hidden flex flex-col"
     >
@@ -94,8 +98,8 @@ export function FullEmojiPicker({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Zoek emoji..."
-            aria-label="Zoek emoji"
+            placeholder={t('Zoek emoji...', 'Search emoji...')}
+            aria-label={t('Zoek emoji', 'Search emoji')}
             className="w-full h-8 pl-8 pr-3 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
           />
         </div>
@@ -103,7 +107,7 @@ export function FullEmojiPicker({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Sluiten"
+            aria-label={t('Sluiten', 'Close')}
             className="w-8 h-8 rounded-xl flex items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
@@ -115,13 +119,14 @@ export function FullEmojiPicker({
         <div className="flex items-center gap-1 px-2 py-1.5 border-b border-neutral-800/60 overflow-x-auto no-scrollbar">
           {EMOJI_CATEGORIES.map((cat) => {
             const isActive = cat.id === activeCategoryId;
+            const catLabel = t(cat.label, cat.labelEn);
             return (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategoryId(cat.id)}
-                title={cat.label}
-                aria-label={cat.label}
+                title={catLabel}
+                aria-label={catLabel}
                 className={`w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 transition-colors ${
                   isActive
                     ? 'bg-neutral-800 text-white'
@@ -138,17 +143,20 @@ export function FullEmojiPicker({
       <div className="p-2 max-h-56 overflow-y-auto">
         {searchQuery.trim() && (
           <p className="px-1 pb-1.5 text-[11px] font-medium text-neutral-500">
-            Zoekresultaten ({displayedEmojis.length})
+            {t(
+              `Zoekresultaten (${displayedEmojis.length})`,
+              `Search results (${displayedEmojis.length})`,
+            )}
           </p>
         )}
         {!searchQuery.trim() && (
           <p className="px-1 pb-1.5 text-[11px] font-medium text-neutral-500">
-            {activeCategory.label}
+            {t(activeCategory.label, activeCategory.labelEn)}
           </p>
         )}
         {displayedEmojis.length === 0 ? (
           <p className="py-6 text-center text-xs text-neutral-500">
-            Geen emoji&apos;s gevonden
+            {t("Geen emoji's gevonden", 'No emojis found')}
           </p>
         ) : (
           <div className="grid grid-cols-8 gap-0.5">

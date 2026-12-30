@@ -6,8 +6,10 @@ import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js';
 import {TGALoader} from 'three/examples/jsm/loaders/TGALoader.js';
 import {TIFFLoader} from 'three/examples/jsm/loaders/TIFFLoader.js';
 import {formatFileSize, getFileExtension} from '../../utils/fileTypes.ts';
+import {tr, useLanguage} from '../../i18n/index.tsx';
 
 export function SvgViewer({url, fileName}: {url: string; fileName: string}) {
+  const {t} = useLanguage();
   const [mode, setMode] = useState<'preview' | 'code'>('preview');
   const [xmlSource, setXmlSource] = useState('');
 
@@ -16,7 +18,7 @@ export function SvgViewer({url, fileName}: {url: string; fileName: string}) {
     fetch(url)
       .then((r) => r.text())
       .then((t) => setXmlSource(t.slice(0, 200_000)))
-      .catch(() => setXmlSource('Kon SVG-broncode niet laden.'));
+      .catch(() => setXmlSource(tr('Kon SVG-broncode niet laden.', 'Could not load SVG source code.')));
   }, [mode, url, xmlSource]);
 
   return (
@@ -56,7 +58,7 @@ export function SvgViewer({url, fileName}: {url: string; fileName: string}) {
         </div>
       ) : (
         <pre className="flex-1 overflow-auto p-5 font-mono text-xs text-neutral-300 whitespace-pre-wrap break-all">
-          {xmlSource || 'Laden...'}
+          {xmlSource || t('Laden...', 'Loading...')}
         </pre>
       )}
     </div>
@@ -64,6 +66,7 @@ export function SvgViewer({url, fileName}: {url: string; fileName: string}) {
 }
 
 export function SpecialRasterViewer({url, fileName}: {url: string; fileName: string}) {
+  const {t} = useLanguage();
   const ext = getFileExtension(fileName || url);
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -162,7 +165,7 @@ export function SpecialRasterViewer({url, fileName}: {url: string; fileName: str
         {(ext === '.hdr' || ext === '.exr') && (
           <div className="flex items-center gap-2 text-xs text-neutral-400">
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Belichting {exposure.toFixed(1)}</span>
+            <span>{t(`Belichting ${exposure.toFixed(1)}`, `Exposure ${exposure.toFixed(1)}`)}</span>
             <input
               type="range"
               min={0.2}
@@ -178,12 +181,15 @@ export function SpecialRasterViewer({url, fileName}: {url: string; fileName: str
       <div ref={mountRef} className="flex-1 w-full h-full" />
       {status === 'loading' && (
         <div className="absolute inset-0 flex items-center justify-center text-xs text-neutral-500 pointer-events-none">
-          Afbeelding decoderen...
+          {t('Afbeelding decoderen...', 'Decoding image...')}
         </div>
       )}
       {status === 'error' && (
         <div className="absolute inset-0 flex items-center justify-center text-xs text-neutral-400">
-          Kon dit speciale afbeeldingsformaat niet weergeven.
+          {t(
+            'Kon dit speciale afbeeldingsformaat niet weergeven.',
+            'Could not render this special image format.',
+          )}
         </div>
       )}
     </div>
@@ -191,7 +197,7 @@ export function SpecialRasterViewer({url, fileName}: {url: string; fileName: str
 }
 
 function detectMagicSignature(bytes: Uint8Array): string {
-  if (bytes.length < 4) return 'Te klein voor signatuur';
+  if (bytes.length < 4) return tr('Te klein voor signatuur', 'Too small for signature');
   const hex4 = Array.from(bytes.subarray(0, 4))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
@@ -201,23 +207,24 @@ function detectMagicSignature(bytes: Uint8Array): string {
   if (hex4 === '7f454c46') return 'ELF Executable / Shared Library';
   if (bytes[0] === 0x4d && bytes[1] === 0x5a) return 'Windows PE / EXE / DLL';
   if (hex4 === '0061736d') return 'WebAssembly Binary (.wasm)';
-  if (hex4 === '504b0304') return 'ZIP / Office / JAR / APK Archief';
+  if (hex4 === '504b0304') return tr('ZIP / Office / JAR / APK Archief', 'ZIP / Office / JAR / APK Archive');
   if (hex4 === '25504446') return 'PDF Document';
-  if (hex4 === '89504e47') return 'PNG Afbeelding';
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'JPEG Afbeelding';
+  if (hex4 === '89504e47') return tr('PNG Afbeelding', 'PNG Image');
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return tr('JPEG Afbeelding', 'JPEG Image');
   if (ascii16.startsWith('BLENDER')) return 'Blender 3D Project (.blend)';
   if (ascii16.startsWith('8BPS')) return 'Adobe Photoshop Document (.psd)';
-  if (hex4 === '377abcaf') return '7-Zip Archief';
-  if (hex4 === '52617221') return 'RAR Archief';
-  if (bytes[0] === 0x1f && bytes[1] === 0x8b) return 'GZIP Gecomprimeerd Bestand';
+  if (hex4 === '377abcaf') return tr('7-Zip Archief', '7-Zip Archive');
+  if (hex4 === '52617221') return tr('RAR Archief', 'RAR Archive');
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) return tr('GZIP Gecomprimeerd Bestand', 'GZIP Compressed File');
   if (hex4 === 'cafebabe') return 'Java Class / Mach-O Universal Binary';
   if (hex4 === 'feedface' || hex4 === 'feedfacf' || hex4 === 'cefaedfe' || hex4 === 'cffaedfe') {
     return 'macOS Mach-O Binary';
   }
-  return 'Binair gegevensbestand';
+  return tr('Binair gegevensbestand', 'Binary data file');
 }
 
 export function BinaryHexViewer({url, fileName, fileSize}: {url: string; fileName: string; fileSize: number}) {
+  const {t} = useLanguage();
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [page, setPage] = useState(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -321,7 +328,9 @@ export function BinaryHexViewer({url, fileName, fileSize}: {url: string; fileNam
         {status === 'ready' && (
           <div className="flex items-center gap-3 text-[11px] text-neutral-400">
             <span>{analysis.signature}</span>
-            <span className="tabular-nums">Entropie: {analysis.entropy.toFixed(2)} bits/byte</span>
+            <span className="tabular-nums">
+              {t('Entropie', 'Entropy')}: {analysis.entropy.toFixed(2)} bits/byte
+            </span>
           </div>
         )}
       </div>
@@ -341,11 +350,11 @@ export function BinaryHexViewer({url, fileName, fileSize}: {url: string; fileNam
       <div className="flex-1 overflow-auto font-mono text-[11px] sm:text-xs p-4 space-y-0.5">
         {status === 'loading' ? (
           <div className="h-full flex items-center justify-center text-neutral-500 font-sans">
-            Binaire gegevens analyseren...
+            {t('Binaire gegevens analyseren...', 'Analyzing binary data...')}
           </div>
         ) : status === 'error' ? (
           <div className="h-full flex items-center justify-center text-neutral-400 font-sans">
-            Kon bestand niet analyseren.
+            {t('Kon bestand niet analyseren.', 'Could not analyze file.')}
           </div>
         ) : (
           rows.map((r) => (
@@ -366,10 +375,10 @@ export function BinaryHexViewer({url, fileName, fileSize}: {url: string; fileNam
             onClick={() => setPage((p) => Math.max(0, p - 1))}
             className="px-3 py-1 rounded-lg bg-neutral-900 hover:text-white disabled:opacity-35"
           >
-            Vorige 4 KB
+            {t('Vorige 4 KB', 'Previous 4 KB')}
           </button>
           <span className="tabular-nums">
-            Pagina {page + 1} / {totalPages}
+            {t(`Pagina ${page + 1} / ${totalPages}`, `Page ${page + 1} / ${totalPages}`)}
           </span>
           <button
             type="button"
@@ -377,7 +386,7 @@ export function BinaryHexViewer({url, fileName, fileSize}: {url: string; fileNam
             onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
             className="px-3 py-1 rounded-lg bg-neutral-900 hover:text-white disabled:opacity-35"
           >
-            Volgende 4 KB
+            {t('Volgende 4 KB', 'Next 4 KB')}
           </button>
         </div>
       )}

@@ -1,5 +1,6 @@
 import {Type} from 'lucide-react';
 import {useEffect, useId, useState} from 'react';
+import {tr, useLanguage} from '../../i18n/index.tsx';
 
 interface FontViewerProps {
   url: string;
@@ -10,11 +11,17 @@ const SAMPLE_GLYPHS =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&*()-_=+[]{}.,:;?/';
 
 export function FontViewer({url, fileName}: FontViewerProps) {
+  const {t} = useLanguage();
   const uniqueId = useId().replace(/:/g, '');
   const familyName = `TalkPreviewFont_${uniqueId}`;
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sampleText, setSampleText] = useState('Opentalk — De snelle bruine vos springt over de luie hond.');
+  const [sampleText, setSampleText] = useState(() =>
+    tr(
+      'Opentalk — De snelle bruine vos springt over de luie hond.',
+      'Opentalk — The quick brown fox jumps over the lazy dog.',
+    ),
+  );
   const [fontSize, setFontSize] = useState(36);
 
   useEffect(() => {
@@ -34,7 +41,7 @@ export function FontViewer({url, fileName}: FontViewerProps) {
       })
       .catch(() => {
         if (!cancelled) {
-          setError('Kon het lettertypebestand niet laden.');
+          setError(tr('Kon het lettertypebestand niet laden.', 'Could not load the font file.'));
         }
       });
 
@@ -74,7 +81,7 @@ export function FontViewer({url, fileName}: FontViewerProps) {
           <div className="h-full flex items-center justify-center text-xs text-neutral-400">{error}</div>
         ) : !loaded ? (
           <div className="h-full flex items-center justify-center text-xs text-neutral-500">
-            Lettertype laden...
+            {t('Lettertype laden...', 'Loading font...')}
           </div>
         ) : (
           <>
@@ -101,7 +108,9 @@ export function FontViewer({url, fileName}: FontViewerProps) {
             </div>
 
             <div className="border-t border-neutral-900 pt-5">
-              <p className="text-[11px] uppercase tracking-wider text-neutral-500 mb-3">Tekenset</p>
+              <p className="text-[11px] uppercase tracking-wider text-neutral-500 mb-3">
+                {t('Tekenset', 'Character set')}
+              </p>
               <div
                 style={{fontFamily: `"${familyName}", sans-serif`}}
                 className="text-2xl text-neutral-200 tracking-wider leading-relaxed break-all"

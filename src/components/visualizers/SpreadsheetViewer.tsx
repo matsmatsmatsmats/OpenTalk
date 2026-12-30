@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import {Search, Table} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {getFileExtension} from '../../utils/fileTypes.ts';
+import {tr, useLanguage} from '../../i18n/index.tsx';
 
 interface SpreadsheetViewerProps {
   url: string;
@@ -117,7 +118,12 @@ function formatXmlText(node: Element): string {
 async function readZipEntryTextLimited(entry: JSZip.JSZipObject): Promise<string> {
   const bytes = await entry.async('uint8array');
   if (bytes.byteLength > MAX_ZIP_XML_BYTES) {
-    throw new Error('Spreadsheet is te groot om veilig in de browser te openen.');
+    throw new Error(
+      tr(
+        'Spreadsheet is te groot om veilig in de browser te openen.',
+        'Spreadsheet is too large to open safely in the browser.',
+      ),
+    );
   }
   return new TextDecoder('utf-8').decode(bytes);
 }
@@ -163,7 +169,7 @@ async function parseXlsxWorkbook(buffer: ArrayBuffer): Promise<ParsedSheet[]> {
       (el) => el.localName === 'sheet',
     );
     for (const sh of sheets) {
-      const name = (sh.getAttribute('name') || 'Blad').slice(0, 64);
+      const name = (sh.getAttribute('name') || tr('Blad', 'Sheet')).slice(0, 64);
       const rId =
         sh.getAttribute('r:id') ||
         sh.getAttributeNS(
@@ -183,7 +189,7 @@ async function parseXlsxWorkbook(buffer: ArrayBuffer): Promise<ParsedSheet[]> {
       .filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k))
       .sort();
     fallbackFiles.forEach((p, idx) => {
-      sheetTargets.push({name: `Blad ${idx + 1}`, path: p});
+      sheetTargets.push({name: tr(`Blad ${idx + 1}`, `Sheet ${idx + 1}`), path: p});
     });
   }
 
@@ -228,7 +234,7 @@ async function parseXlsxWorkbook(buffer: ArrayBuffer): Promise<ParsedSheet[]> {
             const idx = Number.parseInt(rawVal, 10);
             val = Number.isInteger(idx) && idx >= 0 && idx < sharedStrings.length ? sharedStrings[idx] : '';
           } else if (cellType === 'b') {
-            val = rawVal === '1' ? 'WAAR' : 'ONWAAR';
+            val = rawVal === '1' ? tr('WAAR', 'TRUE') : tr('ONWAAR', 'FALSE');
           } else {
             val = rawVal;
           }
@@ -243,7 +249,7 @@ async function parseXlsxWorkbook(buffer: ArrayBuffer): Promise<ParsedSheet[]> {
   }
 
   if (parsedSheets.length === 0) {
-    throw new Error('Geen werkbladen gevonden in dit Excel-bestand.');
+    throw new Error(tr('Geen werkbladen gevonden in dit Excel-bestand.', 'No sheets found in this Excel file.'));
   }
   return parsedSheets;
 }
@@ -252,7 +258,7 @@ async function parseOdsWorkbook(buffer: ArrayBuffer): Promise<ParsedSheet[]> {
   const zip = await JSZip.loadAsync(buffer);
   const contentEntry = zip.file('content.xml');
   if (!contentEntry) {
-    throw new Error('Ongeldig ODS-bestand.');
+    throw new Error(tr('Ongeldig ODS-bestand.', 'Invalid ODS file.'));
   }
   const xml = await readZipEntryTextLimited(contentEntry);
   const parser = new DOMParser();
@@ -263,7 +269,7 @@ async function parseOdsWorkbook(buffer: ArrayBuffer): Promise<ParsedSheet[]> {
 
   const sheets: ParsedSheet[] = [];
   for (const [idx, table] of tables.slice(0, 30).entries()) {
-    const name = (table.getAttribute('table:name') || `Blad ${idx + 1}`).slice(0, 64);
+    const name = (table.getAttribute('table:name') || tr(`Blad ${idx + 1}`, `Sheet ${idx + 1}`)).slice(0, 64);
     const rowEls = Array.from(table.children).filter((el) => el.localName === 'table-row');
     const rows: string[][] = [];
 
@@ -293,10 +299,11 @@ async function parseOdsWorkbook(buffer: ArrayBuffer): Promise<ParsedSheet[]> {
     sheets.push({name, rows});
   }
 
-  return sheets.length > 0 ? sheets : [{name: 'Blad 1', rows: []}];
+  return sheets.length > 0 ? sheets : [{name: tr('Blad 1', 'Sheet 1'), rows: []}];
 }
 
 export function SpreadsheetViewer({url, fileName}: SpreadsheetViewerProps) {
+  const {t} = useLanguage();
   const [sheets, setSheets] = useState<ParsedSheet[]>([]);
   const [activeSheetIdx, setActiveSheetIdx] = useState(0);
   const [search, setSearch] = useState('');
@@ -313,19 +320,22 @@ export function SpreadsheetViewer({url, fileName}: SpreadsheetViewerProps) {
     const load = async () => {
       if (ext === '.xls') {
         throw new Error(
-          'Oudere binaire .xls-bestanden worden niet direct weergegeven om veiligheidsredenen. Download het bestand of sla het op als .xlsx of .csv.',
+          tr(
+            'Oudere binaire .xls-bestanden worden niet direct weergegeven om veiligheidsredenen. Download het bestand of sla het op als .xlsx of .csv.',
+            'Older binary .xls files are not previewed directly for security reasons. Download the file or save it as .xlsx or .csv.',
+          ),
         );
       }
 
       const res = await fetch(url);
       if (!res.ok) {
-        throw new Error('Kon bestand niet laden.');
+        throw new Error(tr('Kon bestand niet laden.', 'Could not load file.'));
       }
 
       let parsed: ParsedSheet[] = [];
       if (ext === '.csv' || ext === '.tsv') {
         const text = await res.text();
-        parsed = [{name: 'Gegevens', rows: parseDelimitedText(text, ext === '.tsv' ? '\t' : undefined)}];
+        parsed = [{name: tr('Gegevens', 'Data'), rows: parseDelimitedText(text, ext === '.tsv' ? '\t' : undefined)}];
       } else if (ext === '.ods') {
         const buffer = await res.arrayBuffer();
         parsed = await parseOdsWorkbook(buffer);
@@ -343,7 +353,9 @@ export function SpreadsheetViewer({url, fileName}: SpreadsheetViewerProps) {
 
     load().catch((err) => {
       if (!cancelled) {
-        setErrorMsg(err instanceof Error ? err.message : 'Kon spreadsheet niet openen.');
+        setErrorMsg(
+          err instanceof Error ? err.message : tr('Kon spreadsheet niet openen.', 'Could not open spreadsheet.'),
+        );
         setStatus('error');
       }
     });
@@ -356,7 +368,7 @@ export function SpreadsheetViewer({url, fileName}: SpreadsheetViewerProps) {
   // Keep reference to EXCEL_EPOCH_MS cleanly unused-safe if needed later
   void EXCEL_EPOCH_MS;
 
-  const activeSheet = sheets[activeSheetIdx] ?? {name: 'Blad 1', rows: []};
+  const activeSheet = sheets[activeSheetIdx] ?? {name: t('Blad 1', 'Sheet 1'), rows: []};
 
   const {headerRow, filteredRows, totalCols, truncated} = useMemo(() => {
     const allRows = activeSheet.rows;
@@ -387,7 +399,10 @@ export function SpreadsheetViewer({url, fileName}: SpreadsheetViewerProps) {
           <span className="text-xs font-medium text-neutral-200 truncate">{fileName}</span>
           {status === 'ready' && (
             <span className="text-[11px] text-neutral-500 tabular-nums shrink-0">
-              {activeSheet.rows.length} rijen · {totalCols} kolommen
+              {t(
+                `${activeSheet.rows.length} rijen · ${totalCols} kolommen`,
+                `${activeSheet.rows.length} rows · ${totalCols} columns`,
+              )}
             </span>
           )}
         </div>
@@ -398,7 +413,7 @@ export function SpreadsheetViewer({url, fileName}: SpreadsheetViewerProps) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Zoeken in cellen..."
+            placeholder={t('Zoeken in cellen...', 'Search cells...')}
             className="w-full bg-neutral-900 border border-neutral-800 focus:border-neutral-600 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-neutral-500 outline-none"
           />
         </div>
@@ -426,7 +441,7 @@ export function SpreadsheetViewer({url, fileName}: SpreadsheetViewerProps) {
       <div className="flex-1 overflow-auto">
         {status === 'loading' ? (
           <div className="h-full flex items-center justify-center text-xs text-neutral-500">
-            Spreadsheet laden...
+            {t('Spreadsheet laden...', 'Loading spreadsheet...')}
           </div>
         ) : status === 'error' ? (
           <div className="h-full flex items-center justify-center text-xs text-neutral-400 p-6 text-center max-w-md mx-auto">
@@ -434,7 +449,7 @@ export function SpreadsheetViewer({url, fileName}: SpreadsheetViewerProps) {
           </div>
         ) : activeSheet.rows.length === 0 ? (
           <div className="h-full flex items-center justify-center text-xs text-neutral-500">
-            Dit werkblad is leeg.
+            {t('Dit werkblad is leeg.', 'This sheet is empty.')}
           </div>
         ) : (
           <table className="w-full border-collapse text-left text-xs">
@@ -449,7 +464,7 @@ export function SpreadsheetViewer({url, fileName}: SpreadsheetViewerProps) {
                     className="px-3 py-2 border-b border-r border-neutral-800 font-semibold whitespace-nowrap max-w-[260px] truncate"
                     title={headerRow[colIdx] ?? ''}
                   >
-                    {headerRow[colIdx] || `Kolom ${colIdx + 1}`}
+                    {headerRow[colIdx] || t(`Kolom ${colIdx + 1}`, `Column ${colIdx + 1}`)}
                   </th>
                 ))}
               </tr>
@@ -481,7 +496,10 @@ export function SpreadsheetViewer({url, fileName}: SpreadsheetViewerProps) {
 
       {truncated && (
         <div className="px-4 py-1.5 border-t border-neutral-900 bg-black text-[11px] text-neutral-500">
-          Eerste {MAX_RENDERED_ROWS} rijen weergegeven. Download het bestand om alle rijen te bekijken.
+          {t(
+            `Eerste ${MAX_RENDERED_ROWS} rijen weergegeven. Download het bestand om alle rijen te bekijken.`,
+            `Showing the first ${MAX_RENDERED_ROWS} rows. Download the file to view all rows.`,
+          )}
         </div>
       )}
     </div>

@@ -28,6 +28,7 @@ import {
 } from '../utils/callVirtualBackground.ts';
 import {isDataSaverEnabled} from '../utils/dataSaver.ts';
 import {isPublicChatNotificationsEnabled, showCallBrowserNotification} from '../utils/notifications.ts';
+import {tr, translateServerMessage} from '../i18n/index.tsx';
 import type {CallEventHandlers, IncomingCallEvent} from './useTalkChat.ts';
 
 export const MAX_CALL_PARTICIPANTS = 100;
@@ -960,7 +961,7 @@ export function useCallManager({
         return;
       }
       if (!senderName.trim()) {
-        setCallError('Stel eerst je naam in om te bellen.');
+        setCallError(tr('Stel eerst je naam in om te bellen.', 'Set your name first to start a call.'));
         return;
       }
 
@@ -970,7 +971,10 @@ export function useCallManager({
         guestLimitsRef.current.callSecondsUsed >= guestLimitsRef.current.maxCallSeconds
       ) {
         setCallError(
-          'Dagelijkse bellimiet van 1 minuut bereikt zonder account. Log in om onbeperkt te bellen.',
+          tr(
+            'Dagelijkse bellimiet van 1 minuut bereikt zonder account. Log in om onbeperkt te bellen.',
+            'Daily 1-minute call limit reached without an account. Sign in for unlimited calls.',
+          ),
         );
         return;
       }
@@ -982,7 +986,10 @@ export function useCallManager({
         !existingRoom.participants.some((p) => p.connectionId === myConnectionIdRef.current)
       ) {
         setCallError(
-          `Dit gesprek zit vol (maximaal ${MAX_CALL_PARTICIPANTS} deelnemers tegelijk).`,
+          tr(
+            `Dit gesprek zit vol (maximaal ${MAX_CALL_PARTICIPANTS} deelnemers tegelijk).`,
+            `This call is full (maximum ${MAX_CALL_PARTICIPANTS} participants at once).`,
+          ),
         );
         return;
       }
@@ -1027,7 +1034,12 @@ export function useCallManager({
                 setIsAudioEnabled(false);
                 const cid = activeCallChatIdRef.current;
                 if (cid) {
-                  setCallNotice('Microfoonverbinding verbroken — klik op de microfoon om opnieuw te verbinden.');
+                  setCallNotice(
+                    tr(
+                      'Microfoonverbinding verbroken — klik op de microfoon om opnieuw te verbinden.',
+                      'Microphone disconnected — click the microphone button to reconnect.',
+                    ),
+                  );
                   sendWsEvent({
                     type: 'call:media-state',
                     chatId: cid,
@@ -1044,12 +1056,20 @@ export function useCallManager({
             rawAudioTrackRef.current = null;
             audioOk = false;
             setCallError(
-              'Geen microfoon gevonden of toegang geweigerd — je kunt wel meeluisteren en je camera aanzetten.',
+              tr(
+                'Geen microfoon gevonden of toegang geweigerd — je kunt wel meeluisteren en je camera aanzetten.',
+                'No microphone found or access denied — you can still listen in and turn on your camera.',
+              ),
             );
           }
         } else {
           rawAudioTrackRef.current = null;
-          setCallError('Microfoon wordt niet ondersteund in deze browsercontext.');
+          setCallError(
+            tr(
+              'Microfoon wordt niet ondersteund in deze browsercontext.',
+              'Microphone is not supported in this browser context.',
+            ),
+          );
         }
 
         const audioProcessor = createCallAudioProcessor(rawAudioTrack);
@@ -1095,7 +1115,7 @@ export function useCallManager({
         );
         const chatTitle =
           targetChat?.type === 'public'
-            ? targetChat.name || 'De publieke groepschat'
+            ? targetChat.name || tr('De publieke groepschat', 'The public group chat')
             : targetChat?.hasCustomName && targetChat.name.trim()
               ? targetChat.name.trim()
               : otherNames.length > 0
@@ -1144,7 +1164,12 @@ export function useCallManager({
     }
 
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-      setCallError('Microfoon wordt niet ondersteund in deze browser.');
+      setCallError(
+        tr(
+          'Microfoon wordt niet ondersteund in deze browser.',
+          'Microphone is not supported in this browser.',
+        ),
+      );
       return;
     }
 
@@ -1175,7 +1200,12 @@ export function useCallManager({
         setIsAudioEnabled(false);
         const cid = activeCallChatIdRef.current;
         if (cid) {
-          setCallNotice('Microfoonverbinding verbroken — klik op de microfoon om opnieuw te verbinden.');
+          setCallNotice(
+            tr(
+              'Microfoonverbinding verbroken — klik op de microfoon om opnieuw te verbinden.',
+              'Microphone disconnected — click the microphone button to reconnect.',
+            ),
+          );
           sendWsEvent({
             type: 'call:media-state',
             chatId: cid,
@@ -1213,7 +1243,12 @@ export function useCallManager({
         screenEnabled: isScreenSharingRef.current,
       });
     } catch {
-      setCallError('Kan microfoon niet inschakelen. Controleer de microfoontoestemming.');
+      setCallError(
+        tr(
+          'Kan microfoon niet inschakelen. Controleer de microfoontoestemming.',
+          'Could not enable microphone. Check your microphone permission.',
+        ),
+      );
     } finally {
       isTogglingAudioRef.current = false;
     }
@@ -1258,7 +1293,12 @@ export function useCallManager({
       }
 
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-        setCallError('Camera wordt niet ondersteund in deze browser.');
+        setCallError(
+          tr(
+            'Camera wordt niet ondersteund in deze browser.',
+            'Camera is not supported in this browser.',
+          ),
+        );
         return;
       }
 
@@ -1333,7 +1373,12 @@ export function useCallManager({
           }
           virtualBackgroundRef.current = 'none';
           setVirtualBackgroundState('none');
-          setCallError('Virtuele achtergrond kon niet worden gestart; normale camera actief.');
+          setCallError(
+            tr(
+              'Virtuele achtergrond kon niet worden gestart; normale camera actief.',
+              'Virtual background could not be started; normal camera is active.',
+            ),
+          );
         } finally {
           if (token === bgSwitchTokenRef.current) {
             setIsPreparingBackground(false);
@@ -1368,7 +1413,12 @@ export function useCallManager({
         screenEnabled: isScreenSharingRef.current,
       });
     } catch {
-      setCallError('Kan camera niet aanzetten. Controleer de cameratoestemming.');
+      setCallError(
+        tr(
+          'Kan camera niet aanzetten. Controleer de cameratoestemming.',
+          'Could not turn on camera. Check your camera permission.',
+        ),
+      );
     } finally {
       isTogglingVideoRef.current = false;
     }
@@ -1427,7 +1477,12 @@ export function useCallManager({
       }
 
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
-        setCallError('Scherm delen wordt niet ondersteund op dit apparaat of in deze browser.');
+        setCallError(
+          tr(
+            'Scherm delen wordt niet ondersteund op dit apparaat of in deze browser.',
+            'Screen sharing is not supported on this device or in this browser.',
+          ),
+        );
         return;
       }
 
@@ -1503,7 +1558,12 @@ export function useCallManager({
       if (errName === 'AbortError' || errName === 'NotAllowedError') {
         return;
       }
-      setCallError('Kan scherm delen niet starten. Controleer je browsertoestemming.');
+      setCallError(
+        tr(
+          'Kan scherm delen niet starten. Controleer je browsertoestemming.',
+          'Could not start screen sharing. Check your browser permission.',
+        ),
+      );
     } finally {
       isTogglingScreenRef.current = false;
     }
@@ -1559,7 +1619,12 @@ export function useCallManager({
         if (token === bgSwitchTokenRef.current) {
           virtualBackgroundRef.current = 'none';
           setVirtualBackgroundState('none');
-          setCallError('Kon virtuele achtergrond niet laden op dit apparaat.');
+          setCallError(
+            tr(
+              'Kon virtuele achtergrond niet laden op dit apparaat.',
+              'Could not load the virtual background on this device.',
+            ),
+          );
         }
       } finally {
         if (token === bgSwitchTokenRef.current) {
@@ -1583,7 +1648,12 @@ export function useCallManager({
       options?: {label?: string; sourceType?: 'upload' | 'ai'},
     ): Promise<boolean> => {
       if (isGuestRef.current) {
-        setCallError('Zonder account kun je geen eigen foto uploaden of genereren.');
+        setCallError(
+          tr(
+            'Zonder account kun je geen eigen foto uploaden of genereren.',
+            'You cannot upload or generate custom photos without an account.',
+          ),
+        );
         return false;
       }
       try {
@@ -1592,7 +1662,9 @@ export function useCallManager({
         const rawName = (options?.label || file.name.replace(/\.[^.]+$/, '') || '')
           .trim()
           .slice(0, 32);
-        const label = rawName || (sourceType === 'ai' ? 'AI foto' : 'Eigen foto');
+        const label =
+          rawName ||
+          (sourceType === 'ai' ? tr('AI foto', 'AI photo') : tr('Eigen foto', 'Custom photo'));
         const id: CustomVirtualBackgroundId = `custom:${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
         const newItem: CustomVirtualBackground = {
@@ -1613,8 +1685,11 @@ export function useCallManager({
       } catch (err) {
         setCallError(
           err instanceof Error && err.message
-            ? err.message
-            : 'Kon gekozen foto niet instellen als achtergrond.',
+            ? translateServerMessage(err.message)
+            : tr(
+                'Kon gekozen foto niet instellen als achtergrond.',
+                'Could not set the selected photo as background.',
+              ),
         );
         return false;
       }
@@ -1712,7 +1787,10 @@ export function useCallManager({
       sendWsEvent({type: 'call:decline', chatId: incomingCall.chatId});
       setIncomingCall(null);
       setCallError(
-        'Dagelijkse bellimiet van 1 minuut bereikt zonder account. Log in om onbeperkt te bellen.',
+        tr(
+          'Dagelijkse bellimiet van 1 minuut bereikt zonder account. Log in om onbeperkt te bellen.',
+          'Daily 1-minute call limit reached without an account. Sign in for unlimited calls.',
+        ),
       );
       return;
     }
@@ -1815,7 +1893,12 @@ export function useCallManager({
         if (activeCallChatIdRef.current !== chatId) {
           return;
         }
-        setCallNotice(`${declinedBy} heeft het gesprek geweigerd.`);
+        setCallNotice(
+          tr(
+            `${declinedBy} heeft het gesprek geweigerd.`,
+            `${declinedBy} declined the call.`,
+          ),
+        );
         const isOneOnOnePrivate = Boolean(
           targetChat &&
             targetChat.type === 'private' &&
@@ -1839,14 +1922,14 @@ export function useCallManager({
         if (activeCallChatIdRef.current === chatId || activeCallChatIdRef.current) {
           leaveCall('ended', {preserveNoticeOrError: true});
         }
-        setCallError(message);
+        setCallError(translateServerMessage(message));
       },
       onCallLimitReached: ({chatId, message}) => {
         setIncomingCall(null);
         if (activeCallChatIdRef.current === chatId || activeCallChatIdRef.current) {
           leaveCall('ended', {preserveNoticeOrError: true});
         }
-        setCallError(message);
+        setCallError(translateServerMessage(message));
       },
       onCallSignal: (payload) => {
         void handleIncomingSignal(payload);
@@ -1876,7 +1959,7 @@ export function useCallManager({
         id: localId,
         chatId: currentChatId,
         connectionId: myConnectionIdRef.current,
-        senderName: senderNameRef.current || 'Jij',
+        senderName: senderNameRef.current || tr('Jij', 'You'),
         stickerId: sticker.id,
         stickerUrl: sticker.url,
         stickerName: sticker.name || 'Sticker',
@@ -1922,7 +2005,7 @@ export function useCallManager({
     );
     const chatTitle =
       targetChat?.type === 'public'
-        ? targetChat.name || 'De publieke groepschat'
+        ? targetChat.name || tr('De publieke groepschat', 'The public group chat')
         : targetChat?.hasCustomName && targetChat.name.trim()
           ? targetChat.name.trim()
           : otherNames.length > 0

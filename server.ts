@@ -103,67 +103,15 @@ function loadOrCreateEmailCodeSecret(): string {
 }
 
 const EMAIL_CODE_SECRET = loadOrCreateEmailCodeSecret();
-const SERVER_MASTER_SECRET = process.env.MESSAGE_ENCRYPTION_KEY?.trim() || EMAIL_CODE_SECRET;
 
-const AT_REST_KEY: Buffer = Buffer.from(
-  crypto.hkdfSync(
-    'sha256',
-    Buffer.from(SERVER_MASTER_SECRET, 'utf8'),
-    Buffer.from('opentalk-at-rest-salt-v1', 'utf8'),
-    Buffer.from('aes-256-gcm-messages-and-moderation', 'utf8'),
-    32,
-  ),
-);
-const AT_REST_PREFIX = 'enc:v1:';
-
-function encryptAtRest(plainText: string): string {
-  if (!plainText) {
-    return '';
-  }
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', AT_REST_KEY, iv);
-  const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return `${AT_REST_PREFIX}${iv.toString('base64url')}.${tag.toString('base64url')}.${encrypted.toString('base64url')}`;
-}
-
-function decryptAtRest(value: unknown): string {
+function stripLegacyCiphertext(value: unknown): string {
   if (typeof value !== 'string' || !value) {
     return '';
   }
-  if (!value.startsWith(AT_REST_PREFIX)) {
-    return value;
-  }
-  const body = value.slice(AT_REST_PREFIX.length);
-  const parts = body.split('.');
-  if (parts.length !== 3) {
+  if (value.startsWith('enc:v1:')) {
     return '';
   }
-  try {
-    const iv = Buffer.from(parts[0], 'base64url');
-    const tag = Buffer.from(parts[1], 'base64url');
-    const encrypted = Buffer.from(parts[2], 'base64url');
-    if (iv.length !== 12 || tag.length !== 16) {
-      return '';
-    }
-    const decipher = crypto.createDecipheriv('aes-256-gcm', AT_REST_KEY, iv);
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
-  } catch {
-    return '';
-  }
-}
-
-function deriveBackupKeyBase64(profile: StoredUserProfile): string {
-  const subjectId = (profile.googleUid || profile.senderId || '').trim();
-  const raw = crypto.hkdfSync(
-    'sha256',
-    Buffer.from(SERVER_MASTER_SECRET, 'utf8'),
-    Buffer.from(`opentalk-backup-salt:${subjectId}`, 'utf8'),
-    Buffer.from('opentalk-firestore-backup-aes-256-gcm-v1', 'utf8'),
-    32,
-  );
-  return Buffer.from(raw).toString('base64');
+  return value;
 }
 
 let firebaseProjectId = '';
@@ -759,10 +707,7 @@ function loadMessages(): {list: ChatMessage[]; needsEncryptionMigration: boolean
       }
     } else {
       const rawText = typeof msg.text === 'string' ? msg.text : '';
-      if (rawText && !rawText.startsWith(AT_REST_PREFIX)) {
-        needsEncryptionMigration = true;
-      }
-      msg.text = decryptAtRest(rawText);
+      msg.text = stripLegacyCiphertext(rawText);
     }
     if (msg.callEvent && msg.callEvent.status === 'ongoing') {
       msg.callEvent.status = 'ended';
@@ -774,7 +719,7 @@ function loadMessages(): {list: ChatMessage[]; needsEncryptionMigration: boolean
     cleaned.push(msg);
   }
   cleaned.sort((a, b) => (a.createdAt - b.createdAt) || a.id.localeCompare(b.id));
-  return {list: cleaned, needsEncryptionMigration};
+  return {list: cleaned, needsEncryptionMigration: false};
 }
 
 const initialMessagesLoad = loadMessages();
@@ -836,15 +781,13 @@ function persistMessagesNow(): void {
   }
   const persistentMessages = messages
     .filter((m) => !m.isGuest && !m.senderGuest)
-    .map((m) => ({
-      ...m,
-      text: m.text && !m.deletedBy && !m.deletedKind ? encryptAtRest(m.text) : '',
-    }));
+    .map((m) => {
+      if (m.deletedBy || m.deletedKind) {
+        return {...m, text: ''};
+      }
+      return {...m, text: typeof m.text === 'string' ? m.text : ''};
+    });
   atomicWriteJsonFile(MESSAGES_FILE, persistentMessages);
-}
-
-if (initialMessagesLoad.needsEncryptionMigration) {
-  persistMessagesNow();
 }
 
 function schedulePersistMessages(): void {
@@ -900,13 +843,12 @@ function getStickersForSender(senderId: string, isGuest = false): UserSticker[] 
     .map(toPublicSticker);
 }
 
-function loadReports(): {list: StoredReport[]; needsMigration: boolean} {
+function loadReports(): StoredReport[] {
   const loaded = safeReadJsonFile<unknown[]>(REPORTS_FILE, isArrayValue);
   if (!loaded.ok) {
-    return {list: [], needsMigration: false};
+    return [];
   }
-  let needsMigration = false;
-  const list = loaded.value
+  return loaded.value
     .filter(
       (r): r is StoredReport =>
         Boolean(
@@ -920,42 +862,30 @@ function loadReports(): {list: StoredReport[]; needsMigration: boolean} {
             typeof (r as StoredReport).createdAt === 'number',
         ),
     )
-    .map((r) => {
-      if (r.reason && !r.reason.startsWith(AT_REST_PREFIX)) {
-        needsMigration = true;
-      }
-      return {
-        ...r,
-        reason: decryptAtRest(r.reason),
-      };
-    });
-  return {list, needsMigration};
+    .map((r) => ({
+      ...r,
+      reason: stripLegacyCiphertext(r.reason),
+    }));
 }
 
-const initialReportsLoad = loadReports();
-let reports: StoredReport[] = initialReportsLoad.list;
+let reports: StoredReport[] = loadReports();
 
 function persistReportsNow(): void {
   const persistentReports = reports
     .filter((r) => !r.isGuest)
     .map((r) => ({
       ...r,
-      reason: r.reason ? encryptAtRest(r.reason) : '',
+      reason: typeof r.reason === 'string' ? r.reason : '',
     }));
   atomicWriteJsonFile(REPORTS_FILE, persistentReports);
 }
 
-if (initialReportsLoad.needsMigration) {
-  persistReportsNow();
-}
-
-function loadUnblockRequests(): {list: UnblockRequest[]; needsMigration: boolean} {
+function loadUnblockRequests(): UnblockRequest[] {
   const loaded = safeReadJsonFile<unknown[]>(UNBLOCK_REQUESTS_FILE, isArrayValue);
   if (!loaded.ok) {
-    return {list: [], needsMigration: false};
+    return [];
   }
-  let needsMigration = false;
-  const list = loaded.value
+  return loaded.value
     .filter(
       (r): r is UnblockRequest =>
         Boolean(
@@ -967,31 +897,20 @@ function loadUnblockRequests(): {list: UnblockRequest[]; needsMigration: boolean
             typeof (r as UnblockRequest).createdAt === 'number',
         ),
     )
-    .map((r) => {
-      if (r.explanation && !r.explanation.startsWith(AT_REST_PREFIX)) {
-        needsMigration = true;
-      }
-      return {
-        ...r,
-        explanation: decryptAtRest(r.explanation),
-      };
-    });
-  return {list, needsMigration};
+    .map((r) => ({
+      ...r,
+      explanation: stripLegacyCiphertext(r.explanation),
+    }));
 }
 
-const initialUnblockLoad = loadUnblockRequests();
-let unblockRequests: UnblockRequest[] = initialUnblockLoad.list;
+let unblockRequests: UnblockRequest[] = loadUnblockRequests();
 
 function persistUnblockRequestsNow(): void {
-  const encrypted = unblockRequests.map((r) => ({
+  const plain = unblockRequests.map((r) => ({
     ...r,
-    explanation: r.explanation ? encryptAtRest(r.explanation) : '',
+    explanation: typeof r.explanation === 'string' ? r.explanation : '',
   }));
-  atomicWriteJsonFile(UNBLOCK_REQUESTS_FILE, encrypted);
-}
-
-if (initialUnblockLoad.needsMigration) {
-  persistUnblockRequestsNow();
+  atomicWriteJsonFile(UNBLOCK_REQUESTS_FILE, plain);
 }
 
 function hashPassword(password: string): string {
@@ -4887,19 +4806,19 @@ app.delete('/api/chats/:id', requireAuth, (req: Request, res: Response) => {
   res.json({ok: true, syncSeq: seq});
 });
 
-app.get('/api/backup/key', requireAuth, (req: Request, res: Response) => {
-  const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest) {
-    res.status(403).json({error: 'Alleen ingelogde accounts kunnen back-ups versleutelen.'});
-    return;
-  }
-  const profile = getSessionUserProfile(auth);
-  if (!profile) {
-    res.status(404).json({error: 'Profiel niet gevonden.'});
-    return;
-  }
+app.get('/api/locale', (req: Request, res: Response) => {
+  const rawCountry =
+    (req.headers['cf-ipcountry'] as string | undefined) ||
+    (req.headers['x-appengine-country'] as string | undefined) ||
+    (req.headers['x-vercel-ip-country'] as string | undefined) ||
+    (req.headers['x-country-code'] as string | undefined) ||
+    (req.headers['x-geo-country'] as string | undefined) ||
+    '';
+  const country = rawCountry.trim().toUpperCase();
+  const validCountry = /^[A-Z]{2}$/.test(country) && country !== 'XX' && country !== 'ZZ' ? country : null;
+  const language = validCountry ? (validCountry === 'NL' ? 'nl' : 'en') : null;
   res.setHeader('Cache-Control', 'no-store');
-  res.json({keyBase64: deriveBackupKeyBase64(profile)});
+  res.json({country: validCountry, language});
 });
 
 app.post('/api/chats/restore-from-backup', requireAuth, (req: Request, res: Response) => {
@@ -5006,7 +4925,7 @@ app.post('/api/chats/restore-from-backup', requireAuth, (req: Request, res: Resp
     if (!validIdRe.test(id) || !validIdRe.test(chatId)) {
       continue;
     }
-    if (existingMessageIds.has(id) || id in syncState.deletedMessageIds || chatId in syncState.deletedChatIds) {
+    if (id in syncState.deletedMessageIds || chatId in syncState.deletedChatIds) {
       continue;
     }
     const parentChat = chatById.get(chatId);
@@ -5028,6 +4947,32 @@ app.post('/api/chats/restore-from-backup', requireAuth, (req: Request, res: Resp
       deletedKind && typeof rec.deletedBy === 'string' ? sanitizeText(rec.deletedBy, 64) : undefined;
     const text = deletedKind ? '' : sanitizeText(rec.text, 4000);
     const attachments = deletedKind ? [] : sanitizeAttachments(rec.attachments);
+    if (!deletedKind && !text && attachments.length === 0) {
+      continue;
+    }
+
+    if (existingMessageIds.has(id)) {
+      if (!deletedKind) {
+        const existing = messages.find((m) => m.id === id);
+        if (existing && !existing.deletedBy && !existing.deletedKind && !existing.callEvent) {
+          let healed = false;
+          if (!existing.text && text) {
+            existing.text = text;
+            healed = true;
+          }
+          if (existing.attachments.length === 0 && attachments.length > 0) {
+            existing.attachments = attachments;
+            healed = true;
+          }
+          if (healed) {
+            touchedChatIds.add(chatId);
+            restoredMessagesCount += 1;
+          }
+        }
+      }
+      continue;
+    }
+
     const createdAt =
       typeof rec.createdAt === 'number' && Number.isFinite(rec.createdAt) && rec.createdAt >= 0
         ? Math.round(rec.createdAt)
@@ -5705,6 +5650,9 @@ app.post(
       const mimeType = EXT_TO_MIME[ext]?.split(';')[0] || file.mimetype || 'application/octet-stream';
       const fileName = sanitizeText(file.originalname, 160) || file.filename;
       const kind = classifyAttachmentKind(fileName, mimeType);
+      if (kind === 'audio' && (ext === '.weba' || ext === '.ogg' || ext === '.oga' || ext === '.opus')) {
+        void getOrBuildCompatM4aAsset(file.path, file.filename);
+      }
       return {
         id: crypto.randomUUID(),
         url,
@@ -6886,6 +6834,76 @@ async function getOrBuildOptimizedAsset(
   return job;
 }
 
+const compatAudioInFlight = new Map<string, Promise<string | null>>();
+
+async function getOrBuildCompatM4aAsset(sourcePath: string, filename: string): Promise<string | null> {
+  const safeKey = filename.replace(/[^a-z0-9._-]/gi, '_');
+  const outPath = path.resolve(OPTIMIZED_DIR, `${safeKey}.compat.m4a`);
+  if (fs.existsSync(outPath)) {
+    try {
+      if (fs.statSync(outPath).size > 0) {
+        return outPath;
+      }
+    } catch {
+      // Rebuild below
+    }
+  }
+  const existing = compatAudioInFlight.get(filename);
+  if (existing) {
+    return existing;
+  }
+  const job = (async (): Promise<string | null> => {
+    const tmpPath = `${outPath}.tmp-${crypto.randomUUID()}`;
+    try {
+      await execFileAsync(
+        'ffmpeg',
+        [
+          '-y',
+          '-i',
+          sourcePath,
+          '-vn',
+          '-c:a',
+          'aac',
+          '-b:a',
+          '96k',
+          '-ac',
+          '1',
+          '-movflags',
+          '+faststart',
+          '-f',
+          'mp4',
+          tmpPath,
+        ],
+        {timeout: 35000},
+      );
+      const stat = fs.statSync(tmpPath);
+      if (stat.size > 0) {
+        fs.renameSync(tmpPath, outPath);
+        return outPath;
+      }
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch {
+        // ignore cleanup error
+      }
+      return null;
+    } catch {
+      try {
+        if (fs.existsSync(tmpPath)) {
+          fs.unlinkSync(tmpPath);
+        }
+      } catch {
+        // ignore cleanup error
+      }
+      return null;
+    }
+  })().finally(() => {
+    compatAudioInFlight.delete(filename);
+  });
+  compatAudioInFlight.set(filename, job);
+  return job;
+}
+
 const INLINE_ACTIVE_EXTS = new Set([
   '.html',
   '.htm',
@@ -6920,6 +6938,22 @@ app.get('/uploads/:filename', async (req: Request, res: Response) => {
   }
   if (INLINE_ACTIVE_EXTS.has(ext)) {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  }
+
+  if (req.query.format === 'm4a' && (OPTIMIZED_AUDIO_EXTS.has(ext) || ext === '.webm')) {
+    if (ext === '.m4a') {
+      res.setHeader('Content-Type', 'audio/mp4');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.sendFile(resolved);
+      return;
+    }
+    const compatPath = await getOrBuildCompatM4aAsset(resolved, filename);
+    if (compatPath) {
+      res.setHeader('Content-Type', 'audio/mp4');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.sendFile(compatPath);
+      return;
+    }
   }
 
   if (saverRequested) {

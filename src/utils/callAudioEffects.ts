@@ -14,33 +14,35 @@ export type SoundboardEffectId =
 export interface VoiceEffectOption {
   id: VoiceEffectId;
   label: string;
+  labelEn: string;
 }
 
 export interface SoundboardEffectOption {
   id: SoundboardEffectId;
   label: string;
+  labelEn: string;
   src: string;
 }
 
 export const VOICE_EFFECTS: VoiceEffectOption[] = [
-  {id: 'none', label: 'Normaal'},
-  {id: 'deep', label: 'Diepe stem'},
-  {id: 'helium', label: 'Helium'},
-  {id: 'robot', label: 'Robot'},
-  {id: 'echo', label: 'Echo'},
-  {id: 'radio', label: 'Walkietalkie'},
+  {id: 'none', label: 'Normaal', labelEn: 'Normal'},
+  {id: 'deep', label: 'Diepe stem', labelEn: 'Deep voice'},
+  {id: 'helium', label: 'Helium', labelEn: 'Helium'},
+  {id: 'robot', label: 'Robot', labelEn: 'Robot'},
+  {id: 'echo', label: 'Echo', labelEn: 'Echo'},
+  {id: 'radio', label: 'Walkietalkie', labelEn: 'Walkie-talkie'},
 ];
 
 export const SOUNDBOARD_EFFECTS: SoundboardEffectOption[] = [
-  {id: 'applause', label: 'Applaus', src: '/sounds/applause.mp3'},
-  {id: 'success', label: 'Akkoord', src: '/sounds/success.mp3'},
-  {id: 'bell', label: 'Belletje', src: '/sounds/bell.mp3'},
-  {id: 'drumroll', label: 'Tromgeroffel', src: '/sounds/drumroll.mp3'},
-  {id: 'fanfare', label: 'Fanfare', src: '/sounds/fanfare.mp3'},
-  {id: 'laugh', label: 'Gelach', src: '/sounds/laugh.mp3'},
-  {id: 'crickets', label: 'Krekels', src: '/sounds/crickets.mp3'},
-  {id: 'trombone', label: 'Helaas', src: '/sounds/trombone.mp3'},
-  {id: 'buzzer', label: 'Zoemer', src: '/sounds/buzzer.mp3'},
+  {id: 'applause', label: 'Applaus', labelEn: 'Applause', src: '/sounds/applause.mp3'},
+  {id: 'success', label: 'Akkoord', labelEn: 'Success chime', src: '/sounds/success.mp3'},
+  {id: 'bell', label: 'Belletje', labelEn: 'Bell', src: '/sounds/bell.mp3'},
+  {id: 'drumroll', label: 'Tromgeroffel', labelEn: 'Drumroll', src: '/sounds/drumroll.mp3'},
+  {id: 'fanfare', label: 'Fanfare', labelEn: 'Fanfare', src: '/sounds/fanfare.mp3'},
+  {id: 'laugh', label: 'Gelach', labelEn: 'Laugh', src: '/sounds/laugh.mp3'},
+  {id: 'crickets', label: 'Krekels', labelEn: 'Crickets', src: '/sounds/crickets.mp3'},
+  {id: 'trombone', label: 'Helaas', labelEn: 'Sad trombone', src: '/sounds/trombone.mp3'},
+  {id: 'buzzer', label: 'Zoemer', labelEn: 'Buzzer', src: '/sounds/buzzer.mp3'},
 ];
 
 const SOUNDBOARD_SRC_BY_ID: Record<SoundboardEffectId, string> = {

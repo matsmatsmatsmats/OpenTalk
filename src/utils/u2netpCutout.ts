@@ -1,4 +1,5 @@
 import {fetchAndCacheBinary} from './modelCache.ts';
+import {tr} from '../i18n/index.tsx';
 
 const U2NETP_LOCAL_MODEL_URL = '/models/u2netp.onnx';
 const U2NETP_REMOTE_MODEL_URL =
@@ -96,7 +97,7 @@ async function loadU2NetpModelBytes(): Promise<Uint8Array> {
     cacheKey: U2NETP_LOCAL_MODEL_URL,
   });
   if (!remoteBuf) {
-    throw new Error('Kon het U-2-Netp cutout-model niet laden.');
+    throw new Error(tr('Kon het U-2-Netp cutout-model niet laden.', 'Could not load the U-2-Netp cutout model.'));
   }
   return new Uint8Array(remoteBuf);
 }
@@ -148,7 +149,7 @@ function preprocessToNchwTensor(ort: OrtModuleLike, sourceCanvas: HTMLCanvasElem
   resizedCanvas.height = size;
   const ctx = resizedCanvas.getContext('2d', {willReadFrequently: true});
   if (!ctx) {
-    throw new Error('Canvas 2D context ontbreekt.');
+    throw new Error(tr('Canvas 2D context ontbreekt.', 'Canvas 2D context is unavailable.'));
   }
   ctx.drawImage(sourceCanvas, 0, 0, size, size);
   const rgba = ctx.getImageData(0, 0, size, size).data;
@@ -254,7 +255,7 @@ export async function runU2NetpCutout(
       outputs = await session.run({[inputName]: inputTensor});
       const primaryOutput = outputs[outputName] ?? Object.values(outputs)[0];
       if (!primaryOutput) {
-        throw new Error('Het U-2-Netp model gaf geen masker terug.');
+        throw new Error(tr('Het U-2-Netp model gaf geen masker terug.', 'The U-2-Netp model did not return a mask.'));
       }
       return postprocessMask(primaryOutput);
     } finally {

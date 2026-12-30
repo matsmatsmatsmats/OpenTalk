@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {tr, useLanguage} from '../i18n/index.tsx';
 import {SimpleVideoPlayer} from './SimpleVideoPlayer.tsx';
 import {
   TRANSITION_BANNER_DROP,
@@ -64,19 +65,28 @@ function pickSupportedVideoMimeType(): string {
 
 function mapMediaErrorMessage(err: unknown): string {
   if (!navigator.mediaDevices?.getUserMedia) {
-    return 'Camera wordt niet ondersteund in deze browser of vereist een beveiligde verbinding.';
+    return tr(
+      'Camera wordt niet ondersteund in deze browser of vereist een beveiligde verbinding.',
+      'Camera is not supported in this browser or requires a secure connection.',
+    );
   }
   const name = err instanceof Error ? err.name : '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    return 'Cameratoegang is geweigerd. Sta toegang tot je camera toe in de browserinstellingen.';
+    return tr(
+      'Cameratoegang is geweigerd. Sta toegang tot je camera toe in de browserinstellingen.',
+      'Camera access was denied. Allow camera access in your browser settings.',
+    );
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-    return 'Er is geen camera gevonden op dit apparaat.';
+    return tr('Er is geen camera gevonden op dit apparaat.', 'No camera was found on this device.');
   }
   if (name === 'NotReadableError' || name === 'TrackStartError') {
-    return 'De camera is al in gebruik door een andere app of browser-tab.';
+    return tr(
+      'De camera is al in gebruik door een andere app of browser-tab.',
+      'The camera is already in use by another app or browser tab.',
+    );
   }
-  return 'Kon de camera niet starten. Probeer het opnieuw.';
+  return tr('Kon de camera niet starten. Probeer het opnieuw.', 'Could not start the camera. Please try again.');
 }
 
 export function CameraCaptureModal({
@@ -84,6 +94,7 @@ export function CameraCaptureModal({
   onClose,
   onCaptureFile,
 }: CameraCaptureModalProps) {
+  const {t} = useLanguage();
   const [mode, setMode] = useState<CaptureMode>('photo');
   const [facingMode, setFacingMode] = useState<FacingMode>('user');
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
@@ -243,7 +254,10 @@ export function CameraCaptureModal({
       if (!navigator.mediaDevices?.getUserMedia) {
         if (!cancelled) {
           setCameraError(
-            'Camera wordt niet ondersteund in deze browser of vereist een beveiligde verbinding.',
+            tr(
+              'Camera wordt niet ondersteund in deze browser of vereist een beveiligde verbinding.',
+              'Camera is not supported in this browser or requires a secure connection.',
+            ),
           );
           setIsStartingCamera(false);
         }
@@ -568,10 +582,10 @@ export function CameraCaptureModal({
     canvas.toBlob(
       (blob) => {
         if (!blob) {
-          setCameraError('Foto opslaan is mislukt.');
+          setCameraError(tr('Foto opslaan is mislukt.', 'Failed to save photo.'));
           return;
         }
-        const file = new File([blob], `foto-${Date.now()}.jpg`, {
+        const file = new File([blob], `photo-${Date.now()}.jpg`, {
           type: 'image/jpeg',
         });
         const previewUrl = URL.createObjectURL(file);
@@ -592,7 +606,12 @@ export function CameraCaptureModal({
       return;
     }
     if (typeof MediaRecorder === 'undefined') {
-      setCameraError('Video opnemen wordt niet ondersteund in deze browser.');
+      setCameraError(
+        tr(
+          'Video opnemen wordt niet ondersteund in deze browser.',
+          'Video recording is not supported in this browser.',
+        ),
+      );
       return;
     }
 
@@ -679,7 +698,7 @@ export function CameraCaptureModal({
         recorder = new MediaRecorder(recordingStream);
       } catch {
         stopCompositor();
-        setCameraError('Kon geen video-opname starten op dit apparaat.');
+        setCameraError(tr('Kon geen video-opname starten op dit apparaat.', 'Could not start video recording on this device.'));
         return;
       }
     }
@@ -708,7 +727,7 @@ export function CameraCaptureModal({
       const chunks = recordedChunksRef.current;
       recordedChunksRef.current = [];
       if (chunks.length === 0) {
-        setCameraError('Opname bevatte geen beeldgegevens. Probeer opnieuw.');
+        setCameraError(tr('Opname bevatte geen beeldgegevens. Probeer opnieuw.', 'Recording contained no video data. Please try again.'));
         return;
       }
 
@@ -729,7 +748,7 @@ export function CameraCaptureModal({
       stopCompositor();
       setIsRecording(false);
       setRecordingSeconds(0);
-      setCameraError('Er trad een fout op tijdens de opname.');
+      setCameraError(tr('Er trad een fout op tijdens de opname.', 'An error occurred during recording.'));
     };
 
     recorder.start(250);
@@ -785,7 +804,7 @@ export function CameraCaptureModal({
           key="camera-capture-overlay"
           role="dialog"
           aria-modal="true"
-          aria-label={capturedMedia ? 'Media controleren' : 'Camera'}
+          aria-label={capturedMedia ? t('Media controleren', 'Review media') : t('Camera', 'Camera')}
           initial={{opacity: 0, scale: 1.02}}
           animate={{opacity: 1, scale: 1}}
           exit={{opacity: 0, scale: 1.01}}
@@ -804,7 +823,7 @@ export function CameraCaptureModal({
               <button
                 type="button"
                 onClick={handleCloseModal}
-                aria-label="Sluiten"
+                aria-label={t('Sluiten', 'Close')}
                 className="w-11 h-11 rounded-full bg-black/45 backdrop-blur-md text-white hover:bg-black/70 flex items-center justify-center transition-colors duration-150"
               >
                 <X className="w-5 h-5" />
@@ -835,8 +854,8 @@ export function CameraCaptureModal({
                   type="button"
                   onClick={() => setIsMicEnabled((prev) => !prev)}
                   disabled={isRecording}
-                  aria-label={isMicEnabled ? 'Microfoon uitschakelen' : 'Microfoon inschakelen'}
-                  title={isMicEnabled ? 'Microfoon uit' : 'Microfoon aan'}
+                  aria-label={isMicEnabled ? t('Microfoon uitschakelen', 'Mute microphone') : t('Microfoon inschakelen', 'Unmute microphone')}
+                  title={isMicEnabled ? t('Microfoon uit', 'Mute microphone') : t('Microfoon aan', 'Unmute microphone')}
                   className="w-11 h-11 rounded-full bg-black/45 backdrop-blur-md text-white hover:bg-black/70 disabled:opacity-40 flex items-center justify-center transition-colors duration-150"
                 >
                   {isMicEnabled ? (
@@ -864,7 +883,7 @@ export function CameraCaptureModal({
                   {capturedMedia.kind === 'image' ? (
                     <img
                       src={capturedMedia.previewUrl}
-                      alt="Vastgelegde foto"
+                      alt={t('Vastgelegde foto', 'Captured photo')}
                       className="w-full h-full object-contain"
                     />
                   ) : (
@@ -897,7 +916,7 @@ export function CameraCaptureModal({
                     onClick={() => setCameraRetryKey((k) => k + 1)}
                     className="min-h-[44px] px-5 rounded-full bg-white text-black text-sm font-semibold hover:bg-neutral-200 transition-colors"
                   >
-                    Opnieuw proberen
+                    {t('Opnieuw proberen', 'Try again')}
                   </button>
                 </motion.div>
               ) : (
@@ -937,7 +956,7 @@ export function CameraCaptureModal({
                         className="absolute inset-0 bg-black/70 flex items-center justify-center"
                       >
                         <span className="text-xs font-medium text-neutral-300">
-                          Camera starten...
+                          {t('Camera starten...', 'Starting camera...')}
                         </span>
                       </motion.div>
                     )}
@@ -971,7 +990,7 @@ export function CameraCaptureModal({
                     className="flex-1 min-h-[48px] rounded-full bg-white/15 backdrop-blur-md text-white text-sm font-medium hover:bg-white/25 transition-colors duration-150 flex items-center justify-center gap-2"
                   >
                     <RotateCcw className="w-4 h-4" />
-                    <span>Opnieuw</span>
+                    <span>{t('Opnieuw', 'Retake')}</span>
                   </button>
                   <button
                     type="button"
@@ -979,7 +998,7 @@ export function CameraCaptureModal({
                     className="flex-1 min-h-[48px] rounded-full bg-white text-black text-sm font-semibold hover:bg-neutral-200 transition-colors duration-150 flex items-center justify-center gap-2"
                   >
                     <Check className="w-4 h-4" />
-                    <span>Toevoegen</span>
+                    <span>{t('Toevoegen', 'Add')}</span>
                   </button>
                 </motion.div>
               ) : (
@@ -994,7 +1013,7 @@ export function CameraCaptureModal({
                 {!isRecording && (
                   <div
                     role="tablist"
-                    aria-label="Opnamemodus"
+                    aria-label={t('Opnamemodus', 'Capture mode')}
                     className="flex items-center justify-center gap-7"
                   >
                     <button
@@ -1008,7 +1027,7 @@ export function CameraCaptureModal({
                           : 'text-white/55 hover:text-white/85 font-medium'
                       }`}
                     >
-                      Foto
+                      {t('Foto', 'Photo')}
                       {mode === 'photo' && (
                         <motion.span
                           layoutId="camera-mode-dot"
@@ -1049,7 +1068,7 @@ export function CameraCaptureModal({
                         type="button"
                         onClick={handleTakePhoto}
                         disabled={isStartingCamera || Boolean(cameraError)}
-                        aria-label="Foto maken"
+                        aria-label={t('Foto maken', 'Take photo')}
                         className="w-[74px] h-[74px] rounded-full border-[3.5px] border-white p-1.5 flex items-center justify-center disabled:opacity-35 transition-transform active:scale-90"
                       >
                         <span className="w-full h-full rounded-full bg-white hover:bg-neutral-200 transition-colors" />
@@ -1058,7 +1077,7 @@ export function CameraCaptureModal({
                       <button
                         type="button"
                         onClick={handleStopRecording}
-                        aria-label="Opname stoppen"
+                        aria-label={t('Opname stoppen', 'Stop recording')}
                         className="w-[74px] h-[74px] rounded-full border-[3.5px] border-white flex items-center justify-center transition-transform active:scale-90"
                       >
                         <span className="w-6 h-6 rounded-[6px] bg-red-500" />
@@ -1068,7 +1087,7 @@ export function CameraCaptureModal({
                         type="button"
                         onClick={handleStartRecording}
                         disabled={isStartingCamera || Boolean(cameraError)}
-                        aria-label="Video-opname starten"
+                        aria-label={t('Video-opname starten', 'Start video recording')}
                         className="w-[74px] h-[74px] rounded-full border-[3.5px] border-white p-1.5 flex items-center justify-center disabled:opacity-35 transition-transform active:scale-90"
                       >
                         <span className="w-full h-full rounded-full bg-red-500 hover:bg-red-400 transition-colors" />
@@ -1082,8 +1101,8 @@ export function CameraCaptureModal({
                         type="button"
                         onClick={() => void handleSwitchCamera()}
                         disabled={isStartingCamera || isSwitchingCamera}
-                        aria-label="Camera omdraaien"
-                        title="Camera omdraaien"
+                        aria-label={t('Camera omdraaien', 'Switch camera')}
+                        title={t('Camera omdraaien', 'Switch camera')}
                         className="w-12 h-12 rounded-full bg-white/15 backdrop-blur-md text-white hover:bg-white/25 disabled:opacity-40 flex items-center justify-center transition-all duration-150 active:scale-90"
                       >
                         <SwitchCamera

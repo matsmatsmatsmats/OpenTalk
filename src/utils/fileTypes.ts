@@ -1,4 +1,5 @@
 import type {AttachmentKind} from '../types.ts';
+import {tr} from '../i18n/core.ts';
 
 export const STRICT_WEB_IMAGE_MIMES = new Set([
   'image/jpeg',
@@ -256,7 +257,10 @@ export function classifyAttachmentKind(fileName: string, mimeType = ''): Attachm
   const mime = mimeType.toLowerCase();
   const base = fileName.trim().split(/[/\\]/).pop()?.toLowerCase() ?? '';
 
-  // Never classify .webm as an image
+  // Never classify .webm as an image; honor audio/webm as audio
+  if (mime.startsWith('audio/')) {
+    return 'audio';
+  }
   if (ext === '.webm' || mime === 'video/webm') {
     return 'video';
   }
@@ -316,27 +320,27 @@ export function classifyAttachmentKind(fileName: string, mimeType = ''): Attachm
 export function getCategoryLabel(kind: AttachmentKind): string {
   switch (kind) {
     case 'image':
-      return 'Afbeelding';
+      return tr('Afbeelding', 'Image');
     case 'video':
       return 'Video';
     case 'audio':
       return 'Audio';
     case 'model3d':
-      return '3D-model';
+      return tr('3D-model', '3D model');
     case 'document':
       return 'Document';
     case 'spreadsheet':
       return 'Spreadsheet';
     case 'presentation':
-      return 'Presentatie';
+      return tr('Presentatie', 'Presentation');
     case 'code':
-      return 'Code & Tekst';
+      return tr('Code & Tekst', 'Code & Text');
     case 'archive':
-      return 'Archief';
+      return tr('Archief', 'Archive');
     case 'font':
-      return 'Lettertype';
+      return tr('Lettertype', 'Font');
     default:
-      return 'Bestand';
+      return tr('Bestand', 'File');
   }
 }
 

@@ -1,6 +1,7 @@
 import {Maximize2, Pause, Play} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {type PointerEvent as ReactPointerEvent, useEffect, useId, useRef, useState} from 'react';
+import {useLanguage} from '../i18n/index.tsx';
 import type {MediaAttachment} from '../types.ts';
 import {
   extractAudioWaveform,
@@ -22,18 +23,85 @@ interface InlineAudioPlayerProps {
 const BAR_COUNT = 32;
 const PLAYBACK_RATES = [1, 1.5, 2] as const;
 
+function shouldProactivelyTranscodeAudio(url: string, mimeType: string): boolean {
+  if (typeof document === 'undefined' || !url.startsWith('/uploads/')) {
+    return false;
+  }
+  const cleanPath = url.split('?')[0].toLowerCase();
+  const baseMime = (mimeType || '').split(';')[0].trim().toLowerCase();
+  const isWebm = cleanPath.endsWith('.weba') || cleanPath.endsWith('.webm') || baseMime === 'audio/webm';
+  const isOgg =
+    cleanPath.endsWith('.ogg') ||
+    cleanPath.endsWith('.oga') ||
+    cleanPath.endsWith('.opus') ||
+    baseMime === 'audio/ogg' ||
+    baseMime === 'audio/opus';
+  if (!isWebm && !isOgg) {
+    return false;
+  }
+  try {
+    const probe = document.createElement('audio');
+    if (isWebm) {
+      const canPlayOpus = probe.canPlayType('audio/webm; codecs="opus"');
+      const canPlayWebm = probe.canPlayType('audio/webm');
+      return canPlayOpus === '' && canPlayWebm === '';
+    }
+    const canPlayOggOpus = probe.canPlayType('audio/ogg; codecs="opus"');
+    const canPlayOgg = probe.canPlayType('audio/ogg');
+    return canPlayOggOpus === '' && canPlayOgg === '';
+  } catch {
+    return false;
+  }
+}
+
+function buildM4aFallbackUrl(url: string): string | null {
+  if (!url.startsWith('/uploads/')) {
+    return null;
+  }
+  const [pathPart, queryPart] = url.split('?');
+  const ext = pathPart.toLowerCase();
+  if (
+    !ext.endsWith('.weba') &&
+    !ext.endsWith('.webm') &&
+    !ext.endsWith('.ogg') &&
+    !ext.endsWith('.oga') &&
+    !ext.endsWith('.opus') &&
+    !ext.endsWith('.wav') &&
+    !ext.endsWith('.flac') &&
+    !ext.endsWith('.aac')
+  ) {
+    return null;
+  }
+  if (queryPart && /(^|&)format=m4a(&|$)/.test(queryPart)) {
+    return null;
+  }
+  return `${pathPart}?format=m4a`;
+}
+
 export function InlineAudioPlayer({
   attachment,
   isOwn,
   onOpenFullPlayer,
 }: InlineAudioPlayerProps) {
+  const {t} = useLanguage();
   const [dataSaverEnabled] = useDataSaver();
-  const effectiveAudioUrl = optimizeMediaUrl(attachment.url, dataSaverEnabled);
+  const [sourceMode, setSourceMode] = useState<'default' | 'raw' | 'm4a'>(() =>
+    shouldProactivelyTranscodeAudio(attachment.url, attachment.mimeType) ? 'm4a' : 'default',
+  );
+
+  const effectiveAudioUrl =
+    sourceMode === 'm4a'
+      ? buildM4aFallbackUrl(attachment.url) ?? attachment.url
+      : sourceMode === 'raw'
+        ? attachment.url
+        : optimizeMediaUrl(attachment.url, dataSaverEnabled);
+
   const playerId = useId();
   const audioRef = useRef<HTMLAudioElement>(null);
   const waveRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number>(0);
   const isDraggingRef = useRef(false);
+  const pendingAutoPlayRef = useRef(false);
 
   const [peaks, setPeaks] = useState<number[]>(() =>
     getFallbackWaveform(attachment.id || attachment.url, BAR_COUNT),
@@ -45,6 +113,27 @@ export function InlineAudioPlayer({
   const [hasError, setHasError] = useState(false);
 
   const playbackRate = PLAYBACK_RATES[playbackRateIdx] ?? 1;
+
+  useEffect(() => {
+    setSourceMode(
+      shouldProactivelyTranscodeAudio(attachment.url, attachment.mimeType) ? 'm4a' : 'default',
+    );
+  }, [attachment.mimeType, attachment.url]);
+
+  const advanceAudioFallback = (): boolean => {
+    if (sourceMode === 'default' && effectiveAudioUrl !== attachment.url) {
+      setSourceMode('raw');
+      setHasError(false);
+      return true;
+    }
+    const m4aUrl = buildM4aFallbackUrl(attachment.url);
+    if (sourceMode !== 'm4a' && m4aUrl) {
+      setSourceMode('m4a');
+      setHasError(false);
+      return true;
+    }
+    return false;
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -94,19 +183,35 @@ export function InlineAudioPlayer({
 
   const togglePlay = async () => {
     const audio = audioRef.current;
-    if (!audio || hasError) {
+    if (!audio) {
       return;
+    }
+    if (hasError) {
+      setHasError(false);
+      if (advanceAudioFallback()) {
+        pendingAutoPlayRef.current = true;
+        return;
+      }
+      audio.load();
     }
     if (audio.paused) {
       notifyInlineAudioPlay(playerId);
       audio.playbackRate = playbackRate;
       try {
         await audio.play();
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
         notifyInlineAudioStop(playerId);
-        setHasError(true);
+        if (advanceAudioFallback()) {
+          pendingAutoPlayRef.current = true;
+        } else {
+          setHasError(true);
+        }
       }
     } else {
+      pendingAutoPlayRef.current = false;
       audio.pause();
     }
   };
@@ -178,6 +283,7 @@ export function InlineAudioPlayer({
       className="w-[244px] sm:w-[292px] max-w-full flex flex-col gap-1.5 select-none"
     >
       <audio
+        key={effectiveAudioUrl}
         ref={audioRef}
         src={effectiveAudioUrl}
         preload="metadata"
@@ -201,6 +307,25 @@ export function InlineAudioPlayer({
           }
           setHasError(false);
         }}
+        onCanPlay={() => {
+          if (pendingAutoPlayRef.current) {
+            pendingAutoPlayRef.current = false;
+            const audio = audioRef.current;
+            if (audio && audio.paused) {
+              notifyInlineAudioPlay(playerId);
+              audio.playbackRate = playbackRate;
+              void audio.play().catch((err) => {
+                if (err instanceof DOMException && err.name === 'AbortError') {
+                  return;
+                }
+                notifyInlineAudioStop(playerId);
+                if (!advanceAudioFallback()) {
+                  setHasError(true);
+                }
+              });
+            }
+          }
+        }}
         onTimeUpdate={(e) => {
           if (!isPlaying) {
             setCurrentTime(e.currentTarget.currentTime);
@@ -209,7 +334,9 @@ export function InlineAudioPlayer({
         onError={() => {
           notifyInlineAudioStop(playerId);
           setIsPlaying(false);
-          setHasError(true);
+          if (!advanceAudioFallback()) {
+            setHasError(true);
+          }
         }}
       />
 
@@ -219,13 +346,18 @@ export function InlineAudioPlayer({
           whileTap={{scale: 0.9}}
           transition={TRANSITION_MICRO_CONTROL}
           onClick={() => void togglePlay()}
-          disabled={hasError}
-          aria-label={isPlaying ? 'Audio pauzeren' : 'Audio afspelen'}
-          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 disabled:opacity-40 ${
+          aria-label={
+            isPlaying
+              ? t('Audio pauzeren', 'Pause audio')
+              : hasError
+                ? t('Audio opnieuw laden', 'Reload audio')
+                : t('Audio afspelen', 'Play audio')
+          }
+          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
             isOwn
               ? 'bg-black text-white hover:bg-neutral-800'
               : 'bg-white text-black hover:bg-neutral-200'
-          }`}
+          } ${hasError ? 'opacity-70' : ''}`}
         >
           <AnimatePresence mode="wait" initial={false}>
             {isPlaying ? (
@@ -259,7 +391,7 @@ export function InlineAudioPlayer({
             ref={waveRef}
             role="slider"
             tabIndex={0}
-            aria-label="Audio voortgang"
+            aria-label={t('Audio voortgang', 'Audio progress')}
             aria-valuemin={0}
             aria-valuemax={Math.round(duration || 0)}
             aria-valuenow={Math.round(currentTime)}
@@ -314,7 +446,7 @@ export function InlineAudioPlayer({
               }`}
             >
               {hasError ? (
-                <span>Niet afspeelbaar</span>
+                <span>{t('Niet afspeelbaar · Tik om te proberen', 'Unplayable · Tap to retry')}</span>
               ) : isPlaying || currentTime > 0 ? (
                 <span>
                   {formatAudioDuration(currentTime)} / {formatAudioDuration(duration)}
@@ -331,7 +463,7 @@ export function InlineAudioPlayer({
               <button
                 type="button"
                 onClick={cyclePlaybackRate}
-                aria-label={`Afspeelsnelheid ${playbackRate}x`}
+                aria-label={t(`Afspeelsnelheid ${playbackRate}x`, `Playback speed ${playbackRate}x`)}
                 className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums transition-colors ${
                   isOwn
                     ? 'bg-black/10 text-black hover:bg-black/15'
@@ -345,8 +477,8 @@ export function InlineAudioPlayer({
                 <button
                   type="button"
                   onClick={onOpenFullPlayer}
-                  aria-label="Volledige audiospeler openen"
-                  title="Visualizer openen"
+                  aria-label={t('Volledige audiospeler openen', 'Open full audio player')}
+                  title={t('Visualizer openen', 'Open visualizer')}
                   className={`p-1 rounded-md transition-colors ${
                     isOwn
                       ? 'text-neutral-600 hover:text-black hover:bg-black/10'

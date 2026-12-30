@@ -32,6 +32,7 @@ import {
   useState,
 } from 'react';
 import {startFileUploadTask, type UploadTask} from '../hooks/useTalkChat.ts';
+import {getLocale, tr, useLanguage} from '../i18n/index.tsx';
 import {optimizeMediaUrl, useDataSaver} from '../utils/dataSaver.ts';
 import {
   TRANSITION_BACKDROP,
@@ -120,7 +121,7 @@ interface MessageListProps {
 }
 
 function formatTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleTimeString('nl-NL', {
+  return new Date(timestamp).toLocaleTimeString(getLocale(), {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -138,7 +139,8 @@ function formatCallDuration(startedAt: number, endedAt?: number): string {
   }
   const hours = Math.floor(mins / 60);
   const remMins = mins % 60;
-  return remMins > 0 ? `${hours} u ${remMins} min` : `${hours} u`;
+  const hLabel = tr('u', 'h');
+  return remMins > 0 ? `${hours} ${hLabel} ${remMins} min` : `${hours} ${hLabel}`;
 }
 
 function getDayKey(timestamp: number): string {
@@ -154,12 +156,12 @@ function formatDayLabel(timestamp: number): string {
   const diffDays = Math.round((today.getTime() - target.getTime()) / 86400000);
 
   if (diffDays === 0) {
-    return 'Vandaag';
+    return tr('Vandaag', 'Today');
   }
   if (diffDays === 1) {
-    return 'Gisteren';
+    return tr('Gisteren', 'Yesterday');
   }
-  return date.toLocaleDateString('nl-NL', {
+  return date.toLocaleDateString(getLocale(), {
     day: 'numeric',
     month: 'long',
     year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
@@ -168,18 +170,18 @@ function formatDayLabel(timestamp: number): string {
 
 function getDeletedLabel(kind: DeletedMessageKind): string {
   if (kind === 'video') {
-    return 'Deze video is verwijderd';
+    return tr('Deze video is verwijderd', 'This video was deleted');
   }
   if (kind === 'audio') {
-    return 'Dit audiobericht is verwijderd';
+    return tr('Dit audiobericht is verwijderd', 'This voice message was deleted');
   }
   if (kind === 'image') {
-    return 'Deze foto is verwijderd';
+    return tr('Deze foto is verwijderd', 'This photo was deleted');
   }
   if (kind === 'file') {
-    return 'Dit bestand is verwijderd';
+    return tr('Dit bestand is verwijderd', 'This file was deleted');
   }
-  return 'Dit bericht is verwijderd';
+  return tr('Dit bericht is verwijderd', 'This message was deleted');
 }
 
 const TOKEN_SPLIT_RE = /(@\[[^\]\n]+\]|https?:\/\/[^\s<]+)/g;
@@ -205,7 +207,7 @@ function renderSafeText(
               e.stopPropagation();
               onTagClick?.(taggedName);
             }}
-            title={`Gesprek met ${taggedName} openen`}
+            title={tr(`Gesprek met ${taggedName} openen`, `Open chat with ${taggedName}`)}
             className={`inline font-semibold underline decoration-dotted underline-offset-2 hover:decoration-solid transition-colors cursor-pointer ${
               isOwn
                 ? 'text-blue-700 hover:text-blue-900'
@@ -300,7 +302,11 @@ function MediaImage({
         }
         onOpen({left: rect.left, top: rect.top, width: rect.width, height: rect.height});
       }}
-      aria-label={attachment.isSticker ? `Sticker opties: ${attachment.fileName}` : undefined}
+      aria-label={
+        attachment.isSticker
+          ? tr(`Sticker opties: ${attachment.fileName}`, `Sticker options: ${attachment.fileName}`)
+          : undefined
+      }
       className={`group/img block w-full overflow-hidden ${
         attachment.isSticker ? 'bg-transparent cursor-pointer' : 'bg-neutral-950/30'
       } focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${
@@ -364,7 +370,7 @@ function MediaVideoPreview({
         const rect = e.currentTarget.getBoundingClientRect();
         onOpen({left: rect.left, top: rect.top, width: rect.width, height: rect.height});
       }}
-      aria-label={`Video openen: ${attachment.fileName}`}
+      aria-label={tr(`Video openen: ${attachment.fileName}`, `Open video: ${attachment.fileName}`)}
       className={`relative block w-full overflow-hidden bg-black group/vid focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${
         inGrid ? 'h-full' : 'rounded-[20px]'
       }`}
@@ -520,7 +526,10 @@ function MediaAlbum({
                       height: rect.height,
                     });
                   }}
-                  aria-label={`Nog ${remainingCount} bestanden bekijken`}
+                  aria-label={tr(
+                    `Nog ${remainingCount} bestanden bekijken`,
+                    `View ${remainingCount} more files`,
+                  )}
                   className="absolute inset-0 bg-black/65 backdrop-blur-[2px] flex items-center justify-center text-white text-base sm:text-lg font-semibold tabular-nums transition-colors duration-150 hover:bg-black/55"
                 >
                   +{remainingCount}
@@ -634,6 +643,7 @@ export function MessageList({
   onReportFlightTarget,
   onOngoingCallVisibilityChange,
 }: MessageListProps) {
+  const {t, locale} = useLanguage();
   const [dataSaverEnabled] = useDataSaver();
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -915,12 +925,16 @@ export function MessageList({
       if (res.ok) {
         setStickerFeedback((prev) => ({
           ...prev,
-          [key]: {text: res.alreadySaved ? 'Al in je stickers' : 'Opgeslagen als sticker'},
+          [key]: {
+            text: res.alreadySaved
+              ? t('Al in je stickers', 'Already in your stickers')
+              : t('Opgeslagen als sticker', 'Saved as sticker'),
+          },
         }));
       } else {
         setStickerFeedback((prev) => ({
           ...prev,
-          [key]: {text: res.error || 'Opslaan mislukt', isError: true},
+          [key]: {text: res.error || t('Opslaan mislukt', 'Failed to save'), isError: true},
         }));
       }
     } finally {
@@ -1064,9 +1078,12 @@ export function MessageList({
 
     return {
       lastReadOwnMessageId: targetMsg.id,
-      readByTooltip: readerNames.length > 0 ? `Gelezen door ${readerNames.join(', ')}` : 'Gelezen',
+      readByTooltip:
+        readerNames.length > 0
+          ? t(`Gelezen door ${readerNames.join(', ')}`, `Read by ${readerNames.join(', ')}`)
+          : t('Gelezen', 'Read'),
     };
-  }, [activeChat, combinedMessages, currentSenderId, currentSenderName, pendingMessages, pendingProgress]);
+  }, [activeChat, combinedMessages, currentSenderId, currentSenderName, pendingMessages, pendingProgress, t]);
 
   const contextMenuViewerData = useMemo(() => {
     if (!contextMenu) {
@@ -1136,11 +1153,11 @@ export function MessageList({
       }
     }
 
-    seen.sort((a, b) => b.readAt - a.readAt || a.name.localeCompare(b.name, 'nl'));
-    unseen.sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+    seen.sort((a, b) => b.readAt - a.readAt || a.name.localeCompare(b.name, locale));
+    unseen.sort((a, b) => a.name.localeCompare(b.name, locale));
 
     return {seen, unseen};
-  }, [activeChat, combinedMessages, contextMenu, guestUsers, knownUsers, profiles, verifiedBadges]);
+  }, [activeChat, combinedMessages, contextMenu, guestUsers, knownUsers, locale, profiles, verifiedBadges]);
 
   const cleanupEditUploads = () => {
     for (const item of editNewMediaRef.current) {
@@ -1247,7 +1264,10 @@ export function MessageList({
             if (err instanceof Error && err.message === 'ABORTED') {
               return;
             }
-            const msg = err instanceof Error ? err.message : 'Uploaden van media mislukt.';
+            const msg =
+              err instanceof Error
+                ? err.message
+                : t('Uploaden van media mislukt.', 'Failed to upload media.');
             setEditError(msg);
             setEditNewMedia((prev) => {
               const target = prev.find((q) => q.localId === item.localId);
@@ -1330,7 +1350,7 @@ export function MessageList({
       }
     } catch (err) {
       if (err instanceof Error && err.message !== 'ABORTED') {
-        setEditError(err.message || 'Uploaden van media mislukt.');
+        setEditError(err.message || t('Uploaden van media mislukt.', 'Failed to upload media.'));
       }
       setIsSavingEdit(false);
     }
@@ -1532,7 +1552,7 @@ export function MessageList({
         <div className="max-w-5xl mx-auto w-full min-h-full flex flex-col justify-start space-y-1">
           {isLoading && combinedMessages.length === 0 ? (
             <div className="flex-1 flex items-center justify-center">
-              <span className="text-xs text-neutral-500">Berichten laden...</span>
+              <span className="text-xs text-neutral-500">{t('Berichten laden...', 'Loading messages...')}</span>
             </div>
           ) : combinedMessages.length === 0 ? (
             <div className="flex-1" />
@@ -1571,7 +1591,7 @@ export function MessageList({
                   pendingMessages.some((p) => p.id === msg.id);
                 const isEditing = !isDeleted && !isCallEntry && editingId === msg.id;
 
-                const hasText = msg.text.length > 0;
+                const hasText = msg.text.trim().length > 0;
                 const hasMedia = msg.attachments.length > 0;
                 const emojiOnlyCount =
                   !isEditing && !isDeleted && !hasMedia && hasText
@@ -1615,16 +1635,20 @@ export function MessageList({
                   const call = msg.callEvent;
                   const isOngoing = call.status === 'ongoing';
                   const isMissedOrDeclined = call.status === 'missed' || call.status === 'declined';
-                  const callTitle = call.hasVideo ? 'Videogesprek' : 'Spraakoproep';
+                  const callTitle = call.hasVideo
+                    ? t('Videogesprek', 'Video call')
+                    : t('Spraakoproep', 'Voice call');
                   const callStatusText = isOngoing
-                    ? `Bezig · ${call.participantNames.length} ${
-                        call.participantNames.length === 1 ? 'deelnemer' : 'deelnemers'
+                    ? `${t('Bezig', 'Ongoing')} · ${call.participantNames.length} ${
+                        call.participantNames.length === 1
+                          ? t('deelnemer', 'participant')
+                          : t('deelnemers', 'participants')
                       }`
                     : call.status === 'ended'
-                      ? `Beëindigd · ${formatCallDuration(call.startedAt, call.endedAt)}`
+                      ? `${t('Beëindigd', 'Ended')} · ${formatCallDuration(call.startedAt, call.endedAt)}`
                       : call.status === 'declined'
-                        ? 'Geweigerd'
-                        : 'Gemiste oproep';
+                        ? t('Geweigerd', 'Declined')
+                        : t('Gemiste oproep', 'Missed call');
 
                   const isNewlyArrived =
                     knownMessageIdsRef.current !== null && !knownMessageIdsRef.current.has(msg.id);
@@ -1662,8 +1686,8 @@ export function MessageList({
                                   <button
                                     type="button"
                                     onClick={() => onDeleteMessage(msg.id)}
-                                    aria-label="Oproepmelding verwijderen"
-                                    title="Verwijderen"
+                                    aria-label={t('Oproepmelding verwijderen', 'Delete call log')}
+                                    title={t('Verwijderen', 'Delete')}
                                     className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors duration-150 shrink-0"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1729,7 +1753,7 @@ export function MessageList({
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-1.5 text-xs text-neutral-300 truncate">
-                                  <span className="truncate">Door {call.initiatorName}</span>
+                                  <span className="truncate">{t('Door', 'By')} {call.initiatorName}</span>
                                   {(() => {
                                     const initiatorIsGuest = Boolean(
                                       call.initiatorGuest ||
@@ -1767,7 +1791,7 @@ export function MessageList({
                                       className="min-h-[32px] px-3 rounded-full bg-red-500/90 hover:bg-red-500 text-white text-xs font-semibold flex items-center gap-1 transition-colors shrink-0"
                                     >
                                       <PhoneOff className="w-3 h-3" />
-                                      <span>Weigeren</span>
+                                      <span>{t('Weigeren', 'Decline')}</span>
                                     </button>
                                   )}
                                   {onJoinCall && (
@@ -1776,7 +1800,7 @@ export function MessageList({
                                       onClick={onJoinCall}
                                       className="min-h-[32px] px-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold transition-colors shrink-0"
                                     >
-                                      Deelnemen
+                                      {t('Deelnemen', 'Join')}
                                     </button>
                                   )}
                                 </div>
@@ -1789,8 +1813,8 @@ export function MessageList({
                                   <button
                                     type="button"
                                     onClick={() => onDeleteMessage(msg.id)}
-                                    aria-label="Oproepmelding verwijderen"
-                                    title="Verwijderen"
+                                    aria-label={t('Oproepmelding verwijderen', 'Delete call log')}
+                                    title={t('Verwijderen', 'Delete')}
                                     className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors duration-150 shrink-0"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1933,7 +1957,7 @@ export function MessageList({
                                   >
                                     {activeReactionBar.mode === 'quick' ? (
                                       <QuickEmojiBar
-                                        ariaLabel="Reageer met een emoji"
+                                        ariaLabel={t('Reageer met een emoji', 'React with an emoji')}
                                         selectedEmojis={getSelectedReactionSet(msg)}
                                         onSelectEmoji={(emoji) => handlePickReaction(msg.id, emoji)}
                                         onExpand={() =>
@@ -1979,7 +2003,7 @@ export function MessageList({
                                     {canReactThis && (
                                       <div className="mb-1.5 pb-1.5 border-b border-neutral-800/80 flex justify-center">
                                         <QuickEmojiBar
-                                          ariaLabel="Reageer op sticker"
+                                          ariaLabel={t('Reageer op sticker', 'React to sticker')}
                                           selectedEmojis={getSelectedReactionSet(msg)}
                                           onSelectEmoji={(emoji) => handlePickReaction(msg.id, emoji)}
                                           onExpand={() => {
@@ -2004,7 +2028,7 @@ export function MessageList({
                                               <span>
                                                 {feedback && !feedback.isError
                                                   ? feedback.text
-                                                  : 'Al in je stickers'}
+                                                  : t('Al in je stickers', 'Already in your stickers')}
                                               </span>
                                             </div>
                                           ) : (
@@ -2016,7 +2040,9 @@ export function MessageList({
                                             >
                                               <BookmarkPlus className="w-3.5 h-3.5 shrink-0" />
                                               <span>
-                                                {isSavingThis ? 'Opslaan...' : 'Opslaan als sticker'}
+                                                {isSavingThis
+                                                  ? t('Opslaan...', 'Saving...')
+                                                  : t('Opslaan als sticker', 'Save as sticker')}
                                               </span>
                                             </button>
                                           )}
@@ -2037,7 +2063,7 @@ export function MessageList({
                                               className="w-full mt-0.5 px-3 py-2 rounded-xl text-left text-xs font-medium text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors flex items-center gap-2"
                                             >
                                               <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                                              <span>Verwijderen</span>
+                                              <span>{t('Verwijderen', 'Delete')}</span>
                                             </button>
                                           )}
                                         </>
@@ -2060,8 +2086,8 @@ export function MessageList({
                                             prev?.messageId === msg.id ? null : {messageId: msg.id, mode: 'quick'},
                                           );
                                         }}
-                                        aria-label="Reageer met emoji"
-                                        title="Reageren"
+                                        aria-label={t('Reageer met emoji', 'React with emoji')}
+                                        title={t('Reageren', 'React')}
                                         className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors duration-150 shrink-0"
                                       >
                                         <SmilePlus className="w-3.5 h-3.5" />
@@ -2071,8 +2097,8 @@ export function MessageList({
                                       <button
                                         type="button"
                                         onClick={() => startEditing(msg)}
-                                        aria-label="Bericht bewerken"
-                                        title="Bewerken"
+                                        aria-label={t('Bericht bewerken', 'Edit message')}
+                                        title={t('Bewerken', 'Edit')}
                                         className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors duration-150 shrink-0"
                                       >
                                         <Pencil className="w-3.5 h-3.5" />
@@ -2082,8 +2108,8 @@ export function MessageList({
                                       <button
                                         type="button"
                                         onClick={() => onDeleteMessage(msg.id)}
-                                        aria-label="Bericht verwijderen"
-                                        title="Verwijderen"
+                                        aria-label={t('Bericht verwijderen', 'Delete message')}
+                                        title={t('Verwijderen', 'Delete')}
                                         className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors duration-150 shrink-0"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
@@ -2112,12 +2138,12 @@ export function MessageList({
                                   <div className="flex items-center gap-2 text-[14px] leading-relaxed text-neutral-500 italic select-none">
                                     <span>
                                       {msg.deletedBy?.trim().toLowerCase() === 'admin'
-                                        ? 'Dit bericht is verwijderd door Admin'
+                                        ? t('Dit bericht is verwijderd door Admin', 'This message was deleted by Admin')
                                         : msg.deletedBy
-                                          ? 'Dit bericht is verwijderd'
+                                          ? t('Dit bericht is verwijderd', 'This message was deleted')
                                           : msg.deletedKind
                                             ? getDeletedLabel(msg.deletedKind)
-                                            : 'Dit bericht is verwijderd'}
+                                            : t('Dit bericht is verwijderd', 'This message was deleted')}
                                     </span>
                                     <span className="text-[11px] not-italic text-neutral-600 tabular-nums shrink-0">
                                       {formatTime(msg.createdAt)}
@@ -2126,8 +2152,8 @@ export function MessageList({
                                       <button
                                         type="button"
                                         onClick={() => onDeleteMessage(msg.id)}
-                                        aria-label="Verwijderd bericht uit chat weghalen"
-                                        title="Uit chat verwijderen"
+                                        aria-label={t('Verwijderd bericht uit chat weghalen', 'Remove deleted message from chat')}
+                                        title={t('Uit chat verwijderen', 'Remove from chat')}
                                         className="sm:hidden w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors shrink-0 not-italic"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
@@ -2192,8 +2218,8 @@ export function MessageList({
                                       >
                                         {typeof msg.editedAt === 'number' && (
                                           <span
-                                            title="Bewerkt"
-                                            aria-label="Bewerkt"
+                                            title={t('Bewerkt', 'Edited')}
+                                            aria-label={t('Bewerkt', 'Edited')}
                                             className="inline-flex items-center"
                                           >
                                             <Pencil className="w-3 h-3" />
@@ -2229,7 +2255,10 @@ export function MessageList({
                                           canDeleteThis,
                                         )
                                       }
-                                      aria-label={`Sticker opties: ${msg.attachments[0].fileName}`}
+                                      aria-label={t(
+                                        `Sticker opties: ${msg.attachments[0].fileName}`,
+                                        `Sticker options: ${msg.attachments[0].fileName}`,
+                                      )}
                                       className="block rounded-2xl bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-white transition-transform duration-150 hover:scale-[1.03] active:scale-95"
                                     >
                                       <img
@@ -2322,7 +2351,7 @@ export function MessageList({
                                               <button
                                                 type="button"
                                                 onClick={() => handleRemoveExistingEditAttachment(att.id)}
-                                                aria-label={`${att.fileName} verwijderen`}
+                                                aria-label={t(`${att.fileName} verwijderen`, `Remove ${att.fileName}`)}
                                                 className="absolute top-1 right-1 w-6 h-6 sm:w-5 sm:h-5 rounded-full bg-black/85 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors duration-150"
                                               >
                                                 <X className="w-3 h-3" />
@@ -2383,7 +2412,7 @@ export function MessageList({
                                               <button
                                                 type="button"
                                                 onClick={() => handleRemoveNewEditMedia(item.localId)}
-                                                aria-label={`${item.file.name} verwijderen`}
+                                                aria-label={t(`${item.file.name} verwijderen`, `Remove ${item.file.name}`)}
                                                 className="absolute top-1 right-1 w-6 h-6 sm:w-5 sm:h-5 rounded-full bg-black/85 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors duration-150"
                                               >
                                                 <X className="w-3 h-3" />
@@ -2394,8 +2423,8 @@ export function MessageList({
                                           <button
                                             type="button"
                                             onClick={() => editFileInputRef.current?.click()}
-                                            aria-label="Bestand toevoegen"
-                                            title="Bestand toevoegen"
+                                            aria-label={t('Bestand toevoegen', 'Add file')}
+                                            title={t('Bestand toevoegen', 'Add file')}
                                             className="w-16 h-16 rounded-xl border border-dashed border-neutral-300 text-neutral-600 hover:border-black hover:text-black flex items-center justify-center transition-colors duration-150 shrink-0"
                                           >
                                             <Plus className="w-5 h-5" />
@@ -2408,11 +2437,11 @@ export function MessageList({
                                         value={editDraft}
                                         rows={1}
                                         maxLength={4000}
-                                        aria-label="Bericht bewerken"
+                                        aria-label={t('Bericht bewerken', 'Edit message')}
                                         placeholder={
                                           editAttachments.length + editNewMedia.length > 0
-                                            ? 'Optioneel bijschrift...'
-                                            : 'Typ je bericht...'
+                                            ? t('Optioneel bijschrift...', 'Optional caption...')
+                                            : t('Typ je bericht...', 'Type your message...')
                                         }
                                         onChange={(e) => {
                                           setEditDraft(e.target.value);
@@ -2434,8 +2463,8 @@ export function MessageList({
                                             <button
                                               type="button"
                                               onClick={() => editFileInputRef.current?.click()}
-                                              aria-label="Foto of video toevoegen"
-                                              title="Foto of video toevoegen"
+                                              aria-label={t('Foto of video toevoegen', 'Add photo or video')}
+                                              title={t('Foto of video toevoegen', 'Add photo or video')}
                                               className="w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-neutral-600 hover:text-black hover:bg-neutral-100 transition-colors duration-150"
                                             >
                                               <Plus className="w-4 h-4" />
@@ -2449,7 +2478,7 @@ export function MessageList({
                                             disabled={isSavingEdit}
                                             className="min-h-[38px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-full text-xs font-medium text-neutral-600 hover:text-black transition-colors duration-150 disabled:opacity-50"
                                           >
-                                            Annuleer
+                                            {t('Annuleer', 'Cancel')}
                                           </button>
                                           <button
                                             type="button"
@@ -2461,7 +2490,7 @@ export function MessageList({
                                             onClick={() => void commitEdit(msg)}
                                             className="min-h-[38px] sm:min-h-0 px-4 sm:px-3 py-1.5 sm:py-1 rounded-full text-xs font-medium bg-black text-white hover:bg-neutral-800 disabled:bg-neutral-300 disabled:text-neutral-500 transition-colors duration-150"
                                           >
-                                            {isSavingEdit ? 'Opslaan...' : 'Opslaan'}
+                                            {isSavingEdit ? t('Opslaan...', 'Saving...') : t('Opslaan', 'Save')}
                                           </button>
                                         </div>
                                       </div>
@@ -2474,8 +2503,8 @@ export function MessageList({
                                         <span className="inline-flex items-center gap-1 ml-2.5 align-bottom text-[11px] text-neutral-500 tabular-nums select-none translate-y-[1px]">
                                           {typeof msg.editedAt === 'number' && (
                                             <span
-                                              title="Bewerkt"
-                                              aria-label="Bewerkt"
+                                              title={t('Bewerkt', 'Edited')}
+                                              aria-label={t('Bewerkt', 'Edited')}
                                               className="inline-flex items-center"
                                             >
                                               <Pencil className="w-3 h-3" />
@@ -2507,8 +2536,8 @@ export function MessageList({
                                     <div className="pointer-events-none absolute bottom-2 right-2 z-10 flex items-center gap-1 rounded-lg bg-black/55 backdrop-blur-md px-2 py-0.5 text-[11px] font-medium tabular-nums text-white/95 shadow-sm select-none">
                                       {typeof msg.editedAt === 'number' && (
                                         <span
-                                          title="Bewerkt"
-                                          aria-label="Bewerkt"
+                                          title={t('Bewerkt', 'Edited')}
+                                          aria-label={t('Bewerkt', 'Edited')}
                                           className="inline-flex items-center"
                                         >
                                           <Pencil className="w-3 h-3" />
@@ -2538,8 +2567,8 @@ export function MessageList({
                                     <div className="flex items-center justify-end gap-1.5 mt-1.5 text-[11px] tabular-nums text-neutral-500 select-none">
                                       {typeof msg.editedAt === 'number' && (
                                         <span
-                                          title="Bewerkt"
-                                          aria-label="Bewerkt"
+                                          title={t('Bewerkt', 'Edited')}
+                                          aria-label={t('Bewerkt', 'Edited')}
                                           className="inline-flex items-center"
                                         >
                                           <Pencil className="w-3 h-3" />
@@ -2562,6 +2591,15 @@ export function MessageList({
                                           <Eye className="w-3.5 h-3.5" />
                                         </motion.span>
                                       )}
+                                    </div>
+                                  )}
+
+                                  {!hasText && !mediaOnly && !isEditing && !hasMedia && !isDeleted && (
+                                    <div className="flex items-center gap-2 text-[13px] italic leading-relaxed text-neutral-500 select-none">
+                                      <span>{t('Bericht kon niet worden geladen', 'Message could not be loaded')}</span>
+                                      <span className="text-[11px] not-italic text-neutral-600 tabular-nums shrink-0">
+                                        {formatTime(msg.createdAt)}
+                                      </span>
                                     </div>
                                   )}
 
@@ -2591,8 +2629,8 @@ export function MessageList({
                                             prev?.messageId === msg.id ? null : {messageId: msg.id, mode: 'quick'},
                                           );
                                         }}
-                                        aria-label="Reageer met emoji"
-                                        title="Reageren"
+                                        aria-label={t('Reageer met emoji', 'React with emoji')}
+                                        title={t('Reageren', 'React')}
                                         className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors duration-150 shrink-0"
                                       >
                                         <SmilePlus className="w-3.5 h-3.5" />
@@ -2602,8 +2640,8 @@ export function MessageList({
                                       <button
                                         type="button"
                                         onClick={() => onDeleteMessage(msg.id)}
-                                        aria-label="Bericht verwijderen"
-                                        title="Verwijderen"
+                                        aria-label={t('Bericht verwijderen', 'Delete message')}
+                                        title={t('Verwijderen', 'Delete')}
                                         className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors duration-150 shrink-0"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
@@ -2627,7 +2665,7 @@ export function MessageList({
                                       users.some((u) => u.trim().toLowerCase() === myLower);
                                     const tooltip = users
                                       .map((u) =>
-                                        myLower && u.trim().toLowerCase() === myLower ? 'Jij' : u,
+                                        myLower && u.trim().toLowerCase() === myLower ? t('Jij', 'You') : u,
                                       )
                                       .join(', ');
                                     return (
@@ -2675,7 +2713,7 @@ export function MessageList({
             key="scroll-to-bottom-btn"
             type="button"
             onClick={() => scrollToBottom('smooth')}
-            aria-label="Naar nieuwste berichten"
+            aria-label={t('Naar nieuwste berichten', 'Jump to latest messages')}
             initial={{opacity: 0, y: 8, scale: 0.94}}
             animate={{opacity: 1, y: 0, scale: 1}}
             exit={{opacity: 0, y: 8, scale: 0.94}}
@@ -2707,7 +2745,7 @@ export function MessageList({
               data-sticker-menu-root="true"
               role="dialog"
               aria-modal="true"
-              aria-label="Sticker opties"
+              aria-label={t('Sticker opties', 'Sticker options')}
               initial={{y: '100%'}}
               animate={{y: 0}}
               exit={{y: '100%'}}
@@ -2736,7 +2774,7 @@ export function MessageList({
                     <button
                       type="button"
                       onClick={() => setActiveStickerMenu(null)}
-                      aria-label="Sluiten"
+                      aria-label={t('Sluiten', 'Close')}
                       className="w-11 h-11 -mr-2 rounded-xl flex items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
                     >
                       <X className="w-5 h-5" />
@@ -2749,7 +2787,7 @@ export function MessageList({
                     return (
                       <div className="flex justify-center py-0.5">
                         <QuickEmojiBar
-                          ariaLabel="Reageer op sticker"
+                          ariaLabel={t('Reageer op sticker', 'React to sticker')}
                           selectedEmojis={getSelectedReactionSet(targetMsg)}
                           onSelectEmoji={(emoji) => handlePickReaction(targetMsg.id, emoji)}
                           onExpand={() => {
@@ -2767,7 +2805,7 @@ export function MessageList({
                       <span>
                         {feedback && !feedback.isError
                           ? feedback.text
-                          : 'Al in je stickers'}
+                          : t('Al in je stickers', 'Already in your stickers')}
                       </span>
                     </div>
                   ) : (
@@ -2779,7 +2817,9 @@ export function MessageList({
                     >
                       <BookmarkPlus className="w-4 h-4 shrink-0" />
                       <span>
-                        {isSavingThis ? 'Opslaan...' : 'Opslaan als sticker'}
+                        {isSavingThis
+                          ? t('Opslaan...', 'Saving...')
+                          : t('Opslaan als sticker', 'Save as sticker')}
                       </span>
                     </button>
                   )}
@@ -2799,7 +2839,7 @@ export function MessageList({
                       className="w-full min-h-[48px] px-4 rounded-2xl bg-neutral-900 border border-neutral-800 text-red-400 hover:bg-red-500/15 transition-colors flex items-center justify-center gap-2 text-sm font-medium"
                     >
                       <Trash2 className="w-4 h-4 shrink-0" />
-                      <span>Verwijderen</span>
+                      <span>{t('Verwijderen', 'Delete')}</span>
                     </button>
                   )}
                 </>
@@ -2827,7 +2867,7 @@ export function MessageList({
                 data-read-context-menu="true"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Berichtopties"
+                aria-label={t('Berichtopties', 'Message options')}
                 initial={{y: '100%'}}
                 animate={{y: 0}}
                 exit={{y: '100%'}}
@@ -2866,12 +2906,12 @@ export function MessageList({
                     <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-neutral-800/80 shrink-0">
                       <div className="flex items-center gap-2 text-sm font-semibold text-white">
                         <Eye className="w-4 h-4 text-neutral-400" />
-                        <span>Berichtopties</span>
+                        <span>{t('Berichtopties', 'Message options')}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setContextMenu(null)}
-                        aria-label="Sluiten"
+                        aria-label={t('Sluiten', 'Close')}
                         className="w-11 h-11 -mr-2 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-900 flex items-center justify-center transition-colors"
                       >
                         <X className="w-5 h-5" />
@@ -2882,7 +2922,7 @@ export function MessageList({
                       {!isChatFrozen && !isDeleted && !isPendingMsg && onReactMessage && (
                         <div className="flex justify-center pb-1">
                           <QuickEmojiBar
-                            ariaLabel="Reageer met een emoji"
+                            ariaLabel={t('Reageer met een emoji', 'React with an emoji')}
                             selectedEmojis={getSelectedReactionSet(msg)}
                             onSelectEmoji={(emoji) => handlePickReaction(msg.id, emoji)}
                             onExpand={() => {
@@ -2904,7 +2944,7 @@ export function MessageList({
                               className="min-h-[46px] px-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 text-sm font-medium text-white hover:bg-neutral-800 flex items-center gap-2.5 transition-colors"
                             >
                               <Pencil className="w-4 h-4 text-neutral-300 shrink-0" />
-                              <span>Bewerken</span>
+                              <span>{t('Bewerken', 'Edit')}</span>
                             </button>
                           )}
 
@@ -2918,7 +2958,7 @@ export function MessageList({
                               className="min-h-[46px] px-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 text-sm font-medium text-white hover:bg-neutral-800 flex items-center gap-2.5 transition-colors"
                             >
                               <Copy className="w-4 h-4 text-neutral-300 shrink-0" />
-                              <span>Kopiëren</span>
+                              <span>{t('Kopiëren', 'Copy')}</span>
                             </button>
                           )}
 
@@ -2932,7 +2972,7 @@ export function MessageList({
                               className="min-h-[46px] px-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 text-sm font-medium text-white hover:bg-neutral-800 flex items-center gap-2.5 transition-colors"
                             >
                               <Flag className="w-4 h-4 text-neutral-300 shrink-0" />
-                              <span>Melden</span>
+                              <span>{t('Melden', 'Report')}</span>
                             </button>
                           )}
 
@@ -2946,7 +2986,7 @@ export function MessageList({
                               className="min-h-[46px] px-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 text-sm font-medium text-red-400 hover:bg-red-500/15 flex items-center gap-2.5 transition-colors"
                             >
                               <Trash2 className="w-4 h-4 shrink-0" />
-                              <span>Verwijderen</span>
+                              <span>{t('Verwijderen', 'Delete')}</span>
                             </button>
                           )}
                         </div>
@@ -2954,10 +2994,10 @@ export function MessageList({
 
                       <div>
                         <p className="px-1 mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-400 tabular-nums">
-                          Bekeken door ({contextMenuViewerData.seen.length})
+                          {t('Bekeken door', 'Seen by')} ({contextMenuViewerData.seen.length})
                         </p>
                         {contextMenuViewerData.seen.length === 0 ? (
-                          <p className="px-1 py-1 text-xs text-neutral-500">Nog door niemand bekeken</p>
+                          <p className="px-1 py-1 text-xs text-neutral-500">{t('Nog door niemand bekeken', 'Not seen by anyone yet')}</p>
                         ) : (
                           <div className="space-y-1.5">
                             {contextMenuViewerData.seen.map((viewer) => (
@@ -2990,10 +3030,10 @@ export function MessageList({
 
                       <div className="pt-3 border-t border-neutral-800/80">
                         <p className="px-1 mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 tabular-nums">
-                          Nog niet bekeken ({contextMenuViewerData.unseen.length})
+                          {t('Nog niet bekeken', 'Not seen yet')} ({contextMenuViewerData.unseen.length})
                         </p>
                         {contextMenuViewerData.unseen.length === 0 ? (
-                          <p className="px-1 py-1 text-xs text-neutral-500">Iedereen heeft dit bekeken</p>
+                          <p className="px-1 py-1 text-xs text-neutral-500">{t('Iedereen heeft dit bekeken', 'Everyone has seen this')}</p>
                         ) : (
                           <div className="space-y-1.5">
                             {contextMenuViewerData.unseen.map((viewer) => (
@@ -3028,7 +3068,7 @@ export function MessageList({
           <motion.div
             data-read-context-menu="true"
             role="dialog"
-            aria-label="Leesstatus van bericht"
+            aria-label={t('Leesstatus van bericht', 'Message read status')}
             initial={{opacity: 0, scale: 0.94, y: -4}}
             animate={{opacity: 1, scale: 1, y: 0}}
             exit={{opacity: 0, scale: 0.95, y: -4}}
@@ -3039,12 +3079,12 @@ export function MessageList({
             <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-neutral-800/80">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
                 <Eye className="w-3.5 h-3.5 text-neutral-400" />
-                <span>Wie dit bericht zag</span>
+                <span>{t('Wie dit bericht zag', 'Seen by')}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setContextMenu(null)}
-                aria-label="Sluiten"
+                aria-label={t('Sluiten', 'Close')}
                 className="p-1 rounded-lg text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors"
               >
                 <X className="w-3.5 h-3.5" />
@@ -3058,7 +3098,7 @@ export function MessageList({
                 onReactMessage && (
                   <div className="flex justify-center pb-1">
                     <QuickEmojiBar
-                      ariaLabel="Reageer met een emoji"
+                      ariaLabel={t('Reageer met een emoji', 'React with an emoji')}
                       selectedEmojis={getSelectedReactionSet(contextMenu.message)}
                       onSelectEmoji={(emoji) =>
                         handlePickReaction(contextMenu.message.id, emoji)
@@ -3073,10 +3113,10 @@ export function MessageList({
                 )}
               <div>
                 <p className="px-1.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 tabular-nums">
-                  Bekeken door ({contextMenuViewerData.seen.length})
+                  {t('Bekeken door', 'Seen by')} ({contextMenuViewerData.seen.length})
                 </p>
                 {contextMenuViewerData.seen.length === 0 ? (
-                  <p className="px-1.5 py-1 text-xs text-neutral-500">Nog door niemand bekeken</p>
+                  <p className="px-1.5 py-1 text-xs text-neutral-500">{t('Nog door niemand bekeken', 'Not seen by anyone yet')}</p>
                 ) : (
                   <div className="space-y-1">
                     {contextMenuViewerData.seen.map((viewer) => (
@@ -3107,10 +3147,10 @@ export function MessageList({
 
               <div className="pt-2 border-t border-neutral-800/80">
                 <p className="px-1.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-500 tabular-nums">
-                  Nog niet bekeken ({contextMenuViewerData.unseen.length})
+                  {t('Nog niet bekeken', 'Not seen yet')} ({contextMenuViewerData.unseen.length})
                 </p>
                 {contextMenuViewerData.unseen.length === 0 ? (
-                  <p className="px-1.5 py-1 text-xs text-neutral-500">Iedereen heeft dit bekeken</p>
+                  <p className="px-1.5 py-1 text-xs text-neutral-500">{t('Iedereen heeft dit bekeken', 'Everyone has seen this')}</p>
                 ) : (
                   <div className="space-y-1">
                     {contextMenuViewerData.unseen.map((viewer) => (
