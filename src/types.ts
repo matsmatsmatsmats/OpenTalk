@@ -221,6 +221,7 @@ export type ServerWsEvent =
       googleEmail?: string | null;
       email?: string | null;
       isGuest?: boolean;
+      isTester?: boolean;
       guestLimits?: GuestLimitsStatus;
     }
   | {

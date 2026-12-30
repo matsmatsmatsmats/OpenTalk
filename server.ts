@@ -53,6 +53,7 @@ const REPORTS_FILE = path.resolve(DATA_DIR, 'reports.json');
 const UNBLOCK_REQUESTS_FILE = path.resolve(DATA_DIR, 'unblock-requests.json');
 const GUEST_LIMITS_FILE = path.resolve(DATA_DIR, 'guest-limits.json');
 const SYNC_STATE_FILE = path.resolve(DATA_DIR, 'sync-state.json');
+const TESTER_COUNTER_FILE = path.resolve(DATA_DIR, 'tester-counter.json');
 const AUTH_SECRET_FILE = path.resolve(DATA_DIR, 'auth-secret.key');
 const UPLOADS_DIR = path.resolve(ROOT_DIR, 'uploads');
 const OPTIMIZED_DIR = path.resolve(DATA_DIR, 'uploads-optimized');
@@ -297,8 +298,24 @@ function isBuiltInModeratorLower(lower: string): boolean {
   return lower === 'mats' || lower === 'admin';
 }
 
+function isProfileModerator(profile?: StoredUserProfile): boolean {
+  if (!profile || profile.isGuest) {
+    return false;
+  }
+  const lower = profile.name.trim().toLowerCase();
+  return isBuiltInModeratorLower(lower) || profile.isTester === true;
+}
+
 function canHardDeleteDeletedLower(lower: string): boolean {
   return lower === 'mats' || lower === 'loek' || lower === 'admin';
+}
+
+function canProfileHardDeleteDeleted(profile?: StoredUserProfile): boolean {
+  if (!profile || profile.isGuest) {
+    return false;
+  }
+  const lower = profile.name.trim().toLowerCase();
+  return canHardDeleteDeletedLower(lower) || profile.isTester === true;
 }
 
 function isProtectedUserLower(lower: string): boolean {
@@ -369,6 +386,7 @@ interface StoredUserProfile {
   blockedUsers?: string[];
   lastSeenAt: number;
   isGuest?: boolean;
+  isTester?: boolean;
 }
 
 interface StoredSticker extends UserSticker {
@@ -1038,6 +1056,7 @@ function loadUserProfiles(): Record<string, StoredUserProfile> {
           ...(blockHistory && blockHistory.length > 0 && !isExpiredSuspension ? {blockHistory} : {}),
           blockedUsers,
           lastSeenAt: typeof rec.lastSeenAt === 'number' ? rec.lastSeenAt : nowMs,
+          ...(rec.isTester === true ? {isTester: true} : {}),
         };
       }
     }
@@ -1047,6 +1066,120 @@ function loadUserProfiles(): Record<string, StoredUserProfile> {
 
 let userProfiles: Record<string, StoredUserProfile> = loadUserProfiles();
 let usersSaveTimer: NodeJS.Timeout | null = null;
+const DEFAULT_TESTER_CODE_SHA256 =
+  '397f8cc42055063b70eb55a7f3fa5d28475cd95caf3ca36d3ca0e91acf208857';
+
+function verifyTesterAccessCode(rawInput: string): boolean {
+  const candidate = rawInput.trim();
+  if (!candidate || candidate.length > 128) {
+    return false;
+  }
+  const configured = process.env.TESTER_ACCESS_CODE?.trim();
+  const actualHash = crypto.createHash('sha256').update(candidate, 'utf8').digest();
+  const expectedHash = configured
+    ? crypto.createHash('sha256').update(configured, 'utf8').digest()
+    : Buffer.from(DEFAULT_TESTER_CODE_SHA256, 'hex');
+  if (actualHash.length !== expectedHash.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(actualHash, expectedHash);
+}
+
+function loadTesterCounter(): number {
+  let count = 0;
+  const loaded = safeReadJsonFile<Record<string, unknown>>(TESTER_COUNTER_FILE, isPlainObject);
+  if (loaded.ok && typeof loaded.value.count === 'number' && Number.isFinite(loaded.value.count)) {
+    count = Math.max(0, Math.floor(loaded.value.count));
+  }
+  for (const key of Object.keys(userProfiles)) {
+    const match = /^tester (\d+)$/.exec(key);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isFinite(parsed) && parsed > count) {
+        count = parsed;
+      }
+    }
+  }
+  return count;
+}
+
+let testerCounter = loadTesterCounter();
+
+function peekNextTesterName(): string {
+  let nextNum = testerCounter + 1;
+  while (
+    userProfiles[`tester ${nextNum}`] ||
+    guestProfiles.has(`tester ${nextNum}`)
+  ) {
+    nextNum += 1;
+  }
+  return `tester ${nextNum}`;
+}
+
+function allocateNextTesterName(): string {
+  const name = peekNextTesterName();
+  const parsed = Number.parseInt(name.replace(/^tester /, ''), 10);
+  testerCounter = Number.isFinite(parsed) ? parsed : testerCounter + 1;
+  atomicWriteJsonFile(TESTER_COUNTER_FILE, {count: testerCounter});
+  return name;
+}
+
+const TESTER_GRANT_TTL_MS = 5 * 60 * 1000;
+const testerGrants = new Map<string, {clientIp: string; expiresAt: number}>();
+
+function createTesterGrant(clientIp: string): string {
+  const now = Date.now();
+  for (const [hash, entry] of testerGrants.entries()) {
+    if (entry.expiresAt <= now) {
+      testerGrants.delete(hash);
+    }
+  }
+  const token = crypto.randomBytes(32).toString('hex');
+  const hash = hashSessionToken(token);
+  testerGrants.set(hash, {clientIp, expiresAt: now + TESTER_GRANT_TTL_MS});
+  return token;
+}
+
+function consumeTesterGrant(rawToken: string, clientIp: string): boolean {
+  const trimmed = rawToken.trim();
+  if (!trimmed || trimmed.length > 256) {
+    return false;
+  }
+  const hash = hashSessionToken(trimmed);
+  const entry = testerGrants.get(hash);
+  if (!entry) {
+    return false;
+  }
+  if (entry.expiresAt <= Date.now() || entry.clientIp !== clientIp) {
+    testerGrants.delete(hash);
+    return false;
+  }
+  testerGrants.delete(hash);
+  return true;
+}
+
+function getOrCreateBuiltInAccount(accountKey: 'admin' | 'mats'): {
+  profile: StoredUserProfile;
+  created: boolean;
+} {
+  const existing = userProfiles[accountKey];
+  if (existing) {
+    return {profile: existing, created: false};
+  }
+  const displayName = accountKey === 'admin' ? 'Admin' : 'Mats';
+  const badgeColor: BadgeColor = accountKey === 'admin' ? 'red' : 'blue';
+  const profile: StoredUserProfile = {
+    senderId: crypto.randomUUID(),
+    name: displayName,
+    verified: true,
+    badgeColor,
+    lastSeenAt: Date.now(),
+  };
+  userProfiles[accountKey] = profile;
+  persistUsersNow();
+  return {profile, created: true};
+}
+
 const guestProfiles = new Map<string, StoredUserProfile>();
 const guestSessions = new Map<string, SessionRecord>();
 const guestCleanupTimers = new Map<string, NodeJS.Timeout>();
@@ -2127,6 +2260,7 @@ function serializeAuthPayload(profile: StoredUserProfile, token?: string, client
     email: isGuest ? null : (profile.email ?? profile.googleEmail ?? null),
     googleEmail: isGuest ? null : (profile.googleEmail ?? null),
     isGuest,
+    isTester: isGuest ? false : Boolean(profile.isTester),
     ...(isGuest && clientIp ? {guestLimits: buildGuestLimitsStatus(clientIp)} : {}),
   };
 }
@@ -2409,7 +2543,12 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
 });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({server, path: '/ws', maxPayload: 1024 * 1024});
+const wss = new WebSocketServer({
+  server,
+  path: '/ws',
+  maxPayload: 1024 * 1024,
+  perMessageDeflate: false,
+});
 
 function getOnlineNamesSet(): Set<string> {
   const online = new Set<string>();
@@ -3723,6 +3862,124 @@ app.post('/api/auth/guest', (req: Request, res: Response) => {
   res.status(201).json(serializeAuthPayload(profile, token, clientIp));
 });
 
+app.post('/api/auth/tester/verify', (req: Request, res: Response) => {
+  const clientIp = extractRequestIp(req);
+  if (!checkSlidingRateLimit(authRateLimitByIp, `tester:${clientIp}`, 10, 15 * 60 * 1000, Date.now())) {
+    res.status(429).json({error: 'Te veel pogingen. Probeer het later opnieuw.'});
+    return;
+  }
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const rawCode = typeof body.code === 'string' ? body.code : '';
+  if (!rawCode.trim()) {
+    res.status(400).json({error: 'Vul een code in.'});
+    return;
+  }
+  if (!verifyTesterAccessCode(rawCode)) {
+    res.status(401).json({error: 'Onjuiste code. Probeer het opnieuw.'});
+    return;
+  }
+
+  const grantToken = createTesterGrant(clientIp);
+  const nextTesterName = peekNextTesterName();
+  const adminProfile = userProfiles.admin;
+  const matsProfile = userProfiles.mats;
+
+  res.json({
+    ok: true,
+    grantToken,
+    accounts: [
+      {
+        id: 'admin',
+        name: adminProfile?.name || 'Admin',
+        badgeColor: 'red',
+        avatarUrl: adminProfile?.avatarUrl ?? null,
+      },
+      {
+        id: 'mats',
+        name: matsProfile?.name || 'Mats',
+        badgeColor: 'blue',
+        avatarUrl: matsProfile?.avatarUrl ?? null,
+      },
+      {
+        id: 'tester',
+        name: nextTesterName,
+        badgeColor: 'blue',
+        avatarUrl: null,
+      },
+    ],
+  });
+});
+
+app.post('/api/auth/tester', (req: Request, res: Response) => {
+  const clientIp = extractRequestIp(req);
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const rawGrant = typeof body.grantToken === 'string' ? body.grantToken : '';
+  const rawCode = typeof body.code === 'string' ? body.code : '';
+  const requestedAccount =
+    body.account === 'admin' || body.account === 'mats' || body.account === 'tester'
+      ? body.account
+      : 'tester';
+
+  if (rawGrant.trim()) {
+    if (!consumeTesterGrant(rawGrant, clientIp)) {
+      res.status(401).json({error: 'Toegangssessie verlopen. Voer de code opnieuw in.'});
+      return;
+    }
+  } else {
+    if (!checkSlidingRateLimit(authRateLimitByIp, `tester:${clientIp}`, 10, 15 * 60 * 1000, Date.now())) {
+      res.status(429).json({error: 'Te veel pogingen. Probeer het later opnieuw.'});
+      return;
+    }
+    if (!rawCode.trim()) {
+      res.status(400).json({error: 'Vul een code in.'});
+      return;
+    }
+    if (!verifyTesterAccessCode(rawCode)) {
+      res.status(401).json({error: 'Onjuiste code. Probeer het opnieuw.'});
+      return;
+    }
+  }
+
+  let profile: StoredUserProfile;
+  let shouldBroadcastBadge = false;
+  let badgeColor: BadgeColor = 'blue';
+
+  if (requestedAccount === 'admin' || requestedAccount === 'mats') {
+    const result = getOrCreateBuiltInAccount(requestedAccount);
+    profile = result.profile;
+    profile.lastSeenAt = Date.now();
+    schedulePersistUsers();
+    shouldBroadcastBadge = result.created;
+    badgeColor = requestedAccount === 'admin' ? 'red' : 'blue';
+  } else {
+    const testerName = allocateNextTesterName();
+    profile = {
+      senderId: crypto.randomUUID(),
+      name: testerName,
+      verified: true,
+      badgeColor: 'blue',
+      isTester: true,
+      lastSeenAt: Date.now(),
+    };
+    userProfiles[testerName.toLowerCase()] = profile;
+    persistUsersNow();
+    shouldBroadcastBadge = true;
+    badgeColor = 'blue';
+  }
+
+  if (shouldBroadcastBadge) {
+    broadcastEvent({
+      type: 'profile:verified',
+      name: profile.name,
+      badgeColor,
+    });
+  }
+
+  const {token} = createSession(profile);
+  setSessionCookie(res, token, req);
+  res.status(201).json(serializeAuthPayload(profile, token));
+});
+
 app.post('/api/auth/google', async (req: Request, res: Response) => {
   const clientIp = extractRequestIp(req);
   if (!checkSlidingRateLimit(authRateLimitByIp, `google:${clientIp}`, 40, 15 * 60 * 1000, Date.now())) {
@@ -3994,6 +4251,7 @@ app.get('/api/auth/me', (req: Request, res: Response) => {
   }
   res.json({
     authenticated: true,
+    onlineCount: getAuthenticatedOnlineCount(),
     ...serializeAuthPayload(profile, token || undefined, extractRequestIp(req)),
   });
 });
@@ -4278,7 +4536,7 @@ app.post('/api/reports', requireAuth, (req: Request, res: Response) => {
       client.isAuthenticated &&
         !client.isGuest &&
         client.senderName &&
-        isBuiltInModeratorLower(client.senderName.trim().toLowerCase()),
+        isProfileModerator(userProfiles[client.senderName.trim().toLowerCase()]),
     ),
   );
 
@@ -4287,7 +4545,7 @@ app.post('/api/reports', requireAuth, (req: Request, res: Response) => {
 
 app.get('/api/reports', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest || !isBuiltInModeratorLower(auth.username.trim().toLowerCase())) {
+  if (auth.isGuest || !isProfileModerator(getSessionUserProfile(auth))) {
     res.status(403).json({error: 'Geen toegang.'});
     return;
   }
@@ -4296,7 +4554,7 @@ app.get('/api/reports', requireAuth, (req: Request, res: Response) => {
 
 app.delete('/api/reports/:id', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest || !isBuiltInModeratorLower(auth.username.trim().toLowerCase())) {
+  if (auth.isGuest || !isProfileModerator(getSessionUserProfile(auth))) {
     res.status(403).json({error: 'Geen toegang.'});
     return;
   }
@@ -4363,7 +4621,7 @@ app.post('/api/users/unblock-request', (req: Request, res: Response) => {
       client.isAuthenticated &&
         !client.isGuest &&
         client.senderName &&
-        isBuiltInModeratorLower(client.senderName.trim().toLowerCase()),
+        isProfileModerator(userProfiles[client.senderName.trim().toLowerCase()]),
     ),
   );
 
@@ -4372,7 +4630,7 @@ app.post('/api/users/unblock-request', (req: Request, res: Response) => {
 
 app.get('/api/admin/unblock-requests', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest || !isBuiltInModeratorLower(auth.username.trim().toLowerCase())) {
+  if (auth.isGuest || !isProfileModerator(getSessionUserProfile(auth))) {
     res.status(403).json({error: 'Geen toegang.'});
     return;
   }
@@ -4381,7 +4639,7 @@ app.get('/api/admin/unblock-requests', requireAuth, (req: Request, res: Response
 
 app.post('/api/admin/unblock-requests/:id/reject', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest || !isBuiltInModeratorLower(auth.username.trim().toLowerCase())) {
+  if (auth.isGuest || !isProfileModerator(getSessionUserProfile(auth))) {
     res.status(403).json({error: 'Geen toegang.'});
     return;
   }
@@ -4400,7 +4658,7 @@ app.post('/api/admin/unblock-requests/:id/reject', requireAuth, (req: Request, r
 
 app.delete('/api/admin/unblock-requests/:id', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest || !isBuiltInModeratorLower(auth.username.trim().toLowerCase())) {
+  if (auth.isGuest || !isProfileModerator(getSessionUserProfile(auth))) {
     res.status(403).json({error: 'Geen toegang.'});
     return;
   }
@@ -4412,7 +4670,7 @@ app.delete('/api/admin/unblock-requests/:id', requireAuth, (req: Request, res: R
 
 app.post('/api/admin/users/unblock', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest || !isBuiltInModeratorLower(auth.username.trim().toLowerCase())) {
+  if (auth.isGuest || !isProfileModerator(getSessionUserProfile(auth))) {
     res.status(403).json({error: 'Geen toegang.'});
     return;
   }
@@ -4510,7 +4768,7 @@ app.post('/api/users/personal-block', requireAuth, (req: Request, res: Response)
 
 app.get('/api/admin/users', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest || !isBuiltInModeratorLower(auth.username.trim().toLowerCase())) {
+  if (auth.isGuest || !isProfileModerator(getSessionUserProfile(auth))) {
     res.status(403).json({error: 'Geen toegang.'});
     return;
   }
@@ -4535,7 +4793,7 @@ app.get('/api/admin/users', requireAuth, (req: Request, res: Response) => {
 
 app.post('/api/admin/users/verify', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest || !isBuiltInModeratorLower(auth.username.trim().toLowerCase())) {
+  if (auth.isGuest || !isProfileModerator(getSessionUserProfile(auth))) {
     res.status(403).json({error: 'Geen toegang.'});
     return;
   }
@@ -4574,7 +4832,7 @@ app.post('/api/admin/users/verify', requireAuth, (req: Request, res: Response) =
 
 app.post('/api/admin/users/block', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest || !isBuiltInModeratorLower(auth.username.trim().toLowerCase())) {
+  if (auth.isGuest || !isProfileModerator(getSessionUserProfile(auth))) {
     res.status(403).json({error: 'Geen toegang.'});
     return;
   }
@@ -4628,7 +4886,7 @@ app.post('/api/admin/users/block', requireAuth, (req: Request, res: Response) =>
 
 app.post('/api/admin/users/delete', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
-  if (auth.isGuest || !isBuiltInModeratorLower(auth.username.trim().toLowerCase())) {
+  if (auth.isGuest || !isProfileModerator(getSessionUserProfile(auth))) {
     res.status(403).json({error: 'Geen toegang.'});
     return;
   }
@@ -4801,7 +5059,7 @@ app.patch('/api/chats/:id/name', requireAuth, (req: Request, res: Response) => {
     return;
   }
   const myLower = auth.username.trim().toLowerCase();
-  const isMod = !auth.isGuest && isBuiltInModeratorLower(myLower);
+  const isMod = !auth.isGuest && isProfileModerator(getSessionUserProfile(auth));
   if (!isUserInChat(chat, myLower) && !isMod) {
     res.status(403).json({error: 'Geen toegang tot deze chat.'});
     return;
@@ -4858,7 +5116,7 @@ app.put(
       return;
     }
     const myLower = auth.username.trim().toLowerCase();
-    const isMod = !auth.isGuest && isBuiltInModeratorLower(myLower);
+    const isMod = !auth.isGuest && isProfileModerator(getSessionUserProfile(auth));
     if (!isUserInChat(chat, myLower) && !isMod) {
       if (uploadedPath && fs.existsSync(uploadedPath)) {
         fs.unlinkSync(uploadedPath);
@@ -4884,7 +5142,7 @@ app.delete('/api/chats/:id/avatar', requireAuth, (req: Request, res: Response) =
     return;
   }
   const myLower = auth.username.trim().toLowerCase();
-  const isMod = !auth.isGuest && isBuiltInModeratorLower(myLower);
+  const isMod = !auth.isGuest && isProfileModerator(getSessionUserProfile(auth));
   if (!isUserInChat(chat, myLower) && !isMod) {
     res.status(403).json({error: 'Geen toegang tot deze chat.'});
     return;
@@ -4916,7 +5174,7 @@ app.delete('/api/chats/:id', requireAuth, (req: Request, res: Response) => {
   }
   const chat = chats[chatIdx];
   const myLower = auth.username.trim().toLowerCase();
-  const isMod = !auth.isGuest && isBuiltInModeratorLower(myLower);
+  const isMod = !auth.isGuest && isProfileModerator(getSessionUserProfile(auth));
   if (!isUserInChat(chat, myLower) && !isMod) {
     res.status(403).json({error: 'Geen toegang tot deze chat.'});
     return;
@@ -5555,7 +5813,7 @@ function deleteChatMessageMutation(params: {
   const isAlreadyDeleted = Boolean(target.deletedBy || target.deletedKind);
 
   if (isAlreadyDeleted) {
-    const canRemoveNotice = !isGuest && canHardDeleteDeletedLower(myLower);
+    const canRemoveNotice = !isGuest && canProfileHardDeleteDeleted(myProfile);
     if (!canRemoveNotice) {
       // Converge caller to the authoritative soft-deleted state instead of silently ignoring
       return {
@@ -5589,7 +5847,7 @@ function deleteChatMessageMutation(params: {
   const isOwn =
     target.senderId === myProfile.senderId ||
     target.senderName.trim().toLowerCase() === myLower;
-  const isMod = !isGuest && isBuiltInModeratorLower(myLower);
+  const isMod = !isGuest && isProfileModerator(myProfile);
   if (!isOwn && !isMod) {
     return {ok: false, status: 403, error: 'Je kunt alleen je eigen berichten verwijderen.'};
   }
@@ -6063,7 +6321,7 @@ app.post('/api/ai/reply-suggestions', requireAuth, async (req: Request, res: Res
   }
 
   const myLower = auth.username.trim().toLowerCase();
-  const isMod = !auth.isGuest && isBuiltInModeratorLower(myLower);
+  const isMod = !auth.isGuest && isProfileModerator(getSessionUserProfile(auth));
   if (!isUserInChat(chat, myLower) && !isMod) {
     res.status(403).json({error: 'Geen toegang tot deze chat.'});
     return;
@@ -7206,6 +7464,7 @@ wss.on('connection', (rawWs, req) => {
       email: session.isGuest ? null : (profile.email ?? profile.googleEmail ?? null),
       googleEmail: session.isGuest ? null : (profile.googleEmail ?? null),
       isGuest: Boolean(session.isGuest),
+      isTester: session.isGuest ? false : Boolean(profile.isTester),
       ...(guestLimits ? {guestLimits} : {}),
     });
 
@@ -7276,6 +7535,16 @@ wss.on('connection', (rawWs, req) => {
     }
 
     if (parsed.type === 'auth:session') {
+      if (typeof parsed.token === 'string' && parsed.token.trim()) {
+        const incomingHash = hashSessionToken(parsed.token.trim());
+        if (ws.isAuthenticated && ws.tokenHash === incomingHash) {
+          const existingSession = getValidSession(parsed.token.trim());
+          const existingProfile = existingSession ? getSessionUserProfile(existingSession) : undefined;
+          if (existingProfile && !isProfileHardBlocked(existingProfile)) {
+            return;
+          }
+        }
+      }
       if (!authenticateWithToken(parsed.token)) {
         sendToClient(ws, {type: 'auth:required', message: 'Sessie verlopen.'});
       }
@@ -7896,6 +8165,9 @@ async function startServer() {
       res.sendFile(path.resolve(distDir, 'index.html'));
     });
   }
+
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);

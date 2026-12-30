@@ -20,7 +20,12 @@ import {StickerMakerModal} from './components/StickerMakerModal.tsx';
 import {UserProfileModal} from './components/UserProfileModal.tsx';
 import {getEffectiveBadgeColor, GuestBadge, VerifiedBadge} from './components/VerifiedBadge.tsx';
 import {useCallManager} from './hooks/useCallManager.ts';
-import {startFileUploadTask, type UploadTask, useTalkChat} from './hooks/useTalkChat.ts';
+import {
+  startFileUploadTask,
+  type TesterAccountChoiceId,
+  type UploadTask,
+  useTalkChat,
+} from './hooks/useTalkChat.ts';
 import {useLanguage} from './i18n/index.tsx';
 import type {
   ActiveSendFlight,
@@ -93,6 +98,8 @@ export default function App() {
     resendAuthCode,
     cancelEmailChallenge,
     continueAsGuest,
+    verifyTesterCode,
+    unlockTesterAccount,
     signInWithGoogle,
     completeGoogleSignup,
     cancelGoogleSignup,
@@ -135,6 +142,7 @@ export default function App() {
     pendingProgress,
     onlineCount,
     isConnected,
+    isWsConnected,
     isLoading,
     errorMessage,
     clearError,
@@ -212,7 +220,7 @@ export default function App() {
     sendCallSticker,
   } = useCallManager({
     myConnectionId,
-    isConnected,
+    isConnected: isWsConnected,
     senderName,
     isGuest,
     guestLimits,
@@ -307,6 +315,17 @@ export default function App() {
     }
     setLegalDocState(null);
   }, []);
+
+  const handleSelectTesterAccount = useCallback(
+    async (grantToken: string, account: TesterAccountChoiceId) => {
+      const result = await unlockTesterAccount(grantToken, account);
+      if (result.ok) {
+        closeLegalDoc();
+      }
+      return result;
+    },
+    [closeLegalDoc, unlockTesterAccount],
+  );
   const [lightboxState, setLightboxState] = useState<{
     items: MediaAttachment[];
     index: number;
@@ -826,6 +845,8 @@ export default function App() {
           docType={legalDocState.type}
           onChangeDocType={changeLegalDocType}
           onClose={closeLegalDoc}
+          onVerifyTesterCode={verifyTesterCode}
+          onSelectTesterAccount={handleSelectTesterAccount}
         />
       </MotionConfig>
     );
@@ -1613,6 +1634,8 @@ export default function App() {
           docType={legalDocState?.type ?? 'privacy'}
           onChangeDocType={changeLegalDocType}
           onClose={closeLegalDoc}
+          onVerifyTesterCode={verifyTesterCode}
+          onSelectTesterAccount={handleSelectTesterAccount}
         />
       </div>
     </MotionConfig>

@@ -123,6 +123,7 @@ interface AuthApiSuccess {
   senderId: string;
   username: string;
   isGuest?: boolean;
+  isTester?: boolean;
   avatarUrl?: string | null;
   bio?: string | null;
   verifiedColor?: BadgeColor | null;
@@ -133,7 +134,17 @@ interface AuthApiSuccess {
   hasPassword?: boolean;
   email?: string | null;
   googleEmail?: string | null;
+  onlineCount?: number;
   guestLimits?: GuestLimitsStatus;
+}
+
+export type TesterAccountChoiceId = 'admin' | 'mats' | 'tester';
+
+export interface TesterAccountChoice {
+  id: TesterAccountChoiceId;
+  name: string;
+  badgeColor: BadgeColor;
+  avatarUrl?: string | null;
 }
 
 function getChatDisplayLabel(chat: ChatConversation | undefined, myName: string): string {
@@ -569,6 +580,7 @@ export function useTalkChat() {
   const [senderId, setSenderId] = useState<string>('');
   const [senderName, setSenderNameState] = useState<string>('');
   const [isGuest, setIsGuest] = useState<boolean>(false);
+  const [isTester, setIsTester] = useState<boolean>(false);
   const [guestLimits, setGuestLimits] = useState<GuestLimitsStatus | null>(null);
   const [hasPassword, setHasPassword] = useState<boolean>(true);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -602,7 +614,9 @@ export function useTalkChat() {
   const [rawPendingMessages, setRawPendingMessages] = useState<ChatMessage[]>([]);
   const [pendingProgress, setPendingProgress] = useState<Record<string, number>>({});
   const [onlineCount, setOnlineCount] = useState<number>(0);
-  const [isConnected, setIsConnected] = useState<boolean>(false);
+  const [isWsConnected, setIsWsConnected] = useState<boolean>(false);
+  const [isHttpConnected, setIsHttpConnected] = useState<boolean>(false);
+  const isConnected = isWsConnected || isHttpConnected;
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notificationState, setNotificationState] = useState<NotificationState>(() =>
@@ -622,6 +636,10 @@ export function useTalkChat() {
   const typingExpiryTimersRef = useRef<Map<string, number>>(new Map());
   const callEventHandlersRef = useRef<CallEventHandlers>({});
   const reconnectTimerRef = useRef<number | null>(null);
+  const wsConnectTimerRef = useRef<number | null>(null);
+  const wsConnectStartedAtRef = useRef<number>(0);
+  const httpFallbackTimerRef = useRef<number | null>(null);
+  const isWsConnectedRef = useRef<boolean>(false);
   const pingTimerRef = useRef<number | null>(null);
   const pongTimeoutRef = useRef<number | null>(null);
   const lastServerMessageAtRef = useRef<number>(0);
@@ -1034,7 +1052,7 @@ export function useTalkChat() {
         setMyConnectionId(snapshot.connectionId);
       }
       if (typeof snapshot.onlineCount === 'number') {
-        setOnlineCount(snapshot.onlineCount);
+        setOnlineCount(isAuthenticatedRef.current ? Math.max(1, snapshot.onlineCount) : snapshot.onlineCount);
       }
       if (snapshot.guestLimits) {
         guestLimitsRef.current = snapshot.guestLimits;
@@ -1293,10 +1311,16 @@ export function useTalkChat() {
         };
         // Ignore stale HTTP response if a newer WS init/sync already completed after this started
         if (epochAtStart < syncEpochRef.current) {
+          setIsHttpConnected(true);
           return;
         }
+        setIsHttpConnected(true);
+        setIsLoading(false);
         applyServerSnapshot(data);
       } catch {
+        if (!isWsConnectedRef.current) {
+          setIsHttpConnected(false);
+        }
         // Silent retry on next reconnect / focus / ping drift
       } finally {
         syncInFlightRef.current = null;
@@ -1574,6 +1598,11 @@ export function useTalkChat() {
     setInMemoryAuthToken(null);
     authTokenRef.current = null;
     setAuthToken(null);
+    if (httpFallbackTimerRef.current !== null) {
+      window.clearInterval(httpFallbackTimerRef.current);
+      httpFallbackTimerRef.current = null;
+    }
+    setIsHttpConnected(false);
     isAuthenticatedRef.current = false;
     setIsAuthenticated(false);
     senderIdRef.current = '';
@@ -1582,6 +1611,7 @@ export function useTalkChat() {
     setSenderNameState('');
     isGuestRef.current = false;
     setIsGuest(false);
+    setIsTester(false);
     guestLimitsRef.current = null;
     setGuestLimits(null);
     setGuestUsers({});
@@ -1676,8 +1706,15 @@ export function useTalkChat() {
       setSenderId(payload.senderId);
       senderNameRef.current = payload.username;
       setSenderNameState(payload.username);
+      const previousSenderId = senderIdRef.current;
       isGuestRef.current = guestFlag;
       setIsGuest(guestFlag);
+      setIsTester(!guestFlag && Boolean(payload.isTester));
+      if (previousSenderId && previousSenderId !== payload.senderId) {
+        setReports([]);
+        setAdminUsers([]);
+        setUnblockRequests([]);
+      }
       const nextLimits = guestFlag ? (payload.guestLimits ?? null) : null;
       guestLimitsRef.current = nextLimits;
       setGuestLimits(nextLimits);
@@ -1719,9 +1756,11 @@ export function useTalkChat() {
           [payload.username.trim().toLowerCase()]: payload.verifiedColor!,
         }));
       }
+      setIsHttpConnected(true);
       if (payload.token) {
         sendWsEvent({type: 'auth:session', token: payload.token});
       }
+      void syncWithServerRef.current();
       void refreshStickers(payload.token, guestFlag);
       void refreshKnownUsers(payload.token);
     },
@@ -1899,6 +1938,7 @@ export function useTalkChat() {
           setSenderNameState(data.username);
           isGuestRef.current = guestFlag;
           setIsGuest(guestFlag);
+          setIsTester(!guestFlag && Boolean(data.isTester));
           const nextLimits = guestFlag ? (data.guestLimits ?? null) : null;
           guestLimitsRef.current = nextLimits;
           setGuestLimits(nextLimits);
@@ -1931,6 +1971,11 @@ export function useTalkChat() {
               [data.username.trim().toLowerCase()]: data.verifiedColor!,
             }));
           }
+          if (typeof data.onlineCount === 'number') {
+            setOnlineCount(Math.max(1, data.onlineCount));
+          }
+          setIsHttpConnected(true);
+          void syncWithServerRef.current();
           void refreshStickers(restoredToken, guestFlag);
           void refreshKnownUsers(restoredToken);
         } else {
@@ -2068,6 +2113,37 @@ export function useTalkChat() {
       }
     };
 
+    const clearConnectTimer = () => {
+      if (wsConnectTimerRef.current !== null) {
+        window.clearTimeout(wsConnectTimerRef.current);
+        wsConnectTimerRef.current = null;
+      }
+    };
+
+    const stopHttpFallbackPoll = () => {
+      if (httpFallbackTimerRef.current !== null) {
+        window.clearInterval(httpFallbackTimerRef.current);
+        httpFallbackTimerRef.current = null;
+      }
+    };
+
+    const startHttpFallbackPoll = () => {
+      if (httpFallbackTimerRef.current !== null || unmountedRef.current) {
+        return;
+      }
+      httpFallbackTimerRef.current = window.setInterval(() => {
+        if (
+          unmountedRef.current ||
+          isWsConnectedRef.current ||
+          !isAuthenticatedRef.current ||
+          document.visibilityState === 'hidden'
+        ) {
+          return;
+        }
+        void syncWithServerRef.current();
+      }, 3000);
+    };
+
     const connect = () => {
       if (unmountedRef.current) {
         return;
@@ -2079,20 +2155,38 @@ export function useTalkChat() {
       ) {
         return;
       }
+      clearConnectTimer();
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const wsUrl = `${protocol}//${window.location.host}/ws`;
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
+      wsConnectStartedAtRef.current = Date.now();
+
+      // Abort stalled upgrade handshakes quickly so the UI never hangs on "Connecting..."
+      wsConnectTimerRef.current = window.setTimeout(() => {
+        wsConnectTimerRef.current = null;
+        if (wsRef.current === ws && ws.readyState === WebSocket.CONNECTING) {
+          try {
+            ws.close();
+          } catch {
+            // ignore
+          }
+        }
+      }, 4000);
 
       ws.onopen = () => {
+        clearConnectTimer();
         if (unmountedRef.current || wsRef.current !== ws) {
           ws.close();
           return;
         }
         reconnectAttemptsRef.current = 0;
         lastServerMessageAtRef.current = Date.now();
-        setIsConnected(true);
+        isWsConnectedRef.current = true;
+        setIsWsConnected(true);
+        setIsHttpConnected(true);
         setErrorMessage(null);
+        stopHttpFallbackPoll();
         const token = authTokenRef.current ?? inMemoryAuthToken;
         if (token) {
           ws.send(JSON.stringify({type: 'auth:session', token}));
@@ -2122,6 +2216,17 @@ export function useTalkChat() {
             }
           }, 10000);
         }, 15000);
+      };
+
+      ws.onerror = () => {
+        clearConnectTimer();
+        if (wsRef.current === ws && ws.readyState === WebSocket.CONNECTING) {
+          try {
+            ws.close();
+          } catch {
+            // ignore
+          }
+        }
       };
 
       ws.onmessage = (event) => {
@@ -2165,6 +2270,9 @@ export function useTalkChat() {
             setSenderNameState(parsed.senderName);
             isGuestRef.current = guestFlag;
             setIsGuest(guestFlag);
+            if (typeof parsed.isTester === 'boolean' || guestFlag) {
+              setIsTester(!guestFlag && Boolean(parsed.isTester));
+            }
             if (guestFlag && parsed.guestLimits) {
               guestLimitsRef.current = parsed.guestLimits;
               setGuestLimits(parsed.guestLimits);
@@ -3034,19 +3142,25 @@ export function useTalkChat() {
       };
 
       ws.onclose = () => {
+        clearConnectTimer();
         if (wsRef.current === ws) {
           wsRef.current = null;
         }
         clearHeartbeatTimers();
-        setIsConnected(false);
+        isWsConnectedRef.current = false;
+        setIsWsConnected(false);
         clearAllTypingState();
         if (unmountedRef.current) {
+          stopHttpFallbackPoll();
           return;
+        }
+        if (isAuthenticatedRef.current) {
+          startHttpFallbackPoll();
         }
         const attempt = reconnectAttemptsRef.current;
         reconnectAttemptsRef.current = attempt + 1;
-        const baseDelay = Math.min(6000, 400 * Math.pow(1.5, attempt));
-        const jitter = Math.floor(Math.random() * 250);
+        const baseDelay = Math.min(2500, 150 * Math.pow(1.4, attempt));
+        const jitter = Math.floor(Math.random() * 120);
         if (reconnectTimerRef.current !== null) {
           window.clearTimeout(reconnectTimerRef.current);
         }
@@ -3054,9 +3168,24 @@ export function useTalkChat() {
       };
     };
 
-    const handleOnline = () => {
-      if (unmountedRef.current) return;
+    const forceRecoverSocket = () => {
+      if (unmountedRef.current) {
+        return;
+      }
       reconnectAttemptsRef.current = 0;
+      const ws = wsRef.current;
+      const isStalledConnecting =
+        ws &&
+        ws.readyState === WebSocket.CONNECTING &&
+        Date.now() - wsConnectStartedAtRef.current >= 2000;
+      if (isStalledConnecting && ws) {
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+        wsRef.current = null;
+      }
       if (!wsRef.current || wsRef.current.readyState === WebSocket.CLOSED) {
         if (reconnectTimerRef.current !== null) {
           window.clearTimeout(reconnectTimerRef.current);
@@ -3070,6 +3199,20 @@ export function useTalkChat() {
       }
     };
 
+    const handleOnline = () => {
+      forceRecoverSocket();
+    };
+
+    const handlePageShow = () => {
+      forceRecoverSocket();
+    };
+
+    const handleFocus = () => {
+      if (!isWsConnectedRef.current) {
+        forceRecoverSocket();
+      }
+    };
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         hasHiddenRef.current = true;
@@ -3077,27 +3220,27 @@ export function useTalkChat() {
       }
       if (document.visibilityState === 'visible' && hasHiddenRef.current) {
         hasHiddenRef.current = false;
-        if (!wsRef.current || wsRef.current.readyState === WebSocket.CLOSED) {
-          reconnectAttemptsRef.current = 0;
-          connect();
-        }
-        if (isAuthenticatedRef.current) {
-          void syncWithServerRef.current();
-          flushPendingOpsRef.current();
-        }
+        forceRecoverSocket();
       }
     };
 
     window.addEventListener('online', handleOnline);
+    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     connect();
+    startHttpFallbackPoll();
     return () => {
       unmountedRef.current = true;
       window.removeEventListener('online', handleOnline);
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearAllTypingState();
       clearAllPendingOpTimers();
       clearHeartbeatTimers();
+      clearConnectTimer();
+      stopHttpFallbackPoll();
       if (reconnectTimerRef.current !== null) {
         window.clearTimeout(reconnectTimerRef.current);
       }
@@ -3409,6 +3552,105 @@ export function useTalkChat() {
         );
         setNameError(msg);
         return {ok: false, error: msg};
+      } finally {
+        setIsSubmittingAuth(false);
+      }
+    },
+    [completeClientLogin],
+  );
+
+  const verifyTesterCode = useCallback(
+    async (
+      code: string,
+    ): Promise<{
+      ok: boolean;
+      error?: string;
+      grantToken?: string;
+      accounts?: TesterAccountChoice[];
+    }> => {
+      const trimmed = code.trim();
+      if (!trimmed) {
+        return {ok: false, error: tr('Vul een code in.', 'Please enter a code.')};
+      }
+      setIsSubmittingAuth(true);
+      setNameError(null);
+      try {
+        const res = await fetch('/api/auth/tester/verify', {
+          method: 'POST',
+          credentials: 'include',
+          headers: buildAuthHeaders(null, {'Content-Type': 'application/json'}),
+          body: JSON.stringify({code: trimmed}),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          grantToken?: string;
+          accounts?: TesterAccountChoice[];
+          error?: string;
+        };
+        if (!res.ok || !data.grantToken || !Array.isArray(data.accounts)) {
+          const msg = data.error
+            ? translateServerMessage(data.error)
+            : tr('Onjuiste code. Probeer het opnieuw.', 'Incorrect code. Please try again.');
+          return {ok: false, error: msg};
+        }
+        return {
+          ok: true,
+          grantToken: data.grantToken,
+          accounts: data.accounts,
+        };
+      } catch {
+        return {
+          ok: false,
+          error: tr('Verbindingsfout. Probeer het opnieuw.', 'Connection error. Please try again.'),
+        };
+      } finally {
+        setIsSubmittingAuth(false);
+      }
+    },
+    [],
+  );
+
+  const unlockTesterAccount = useCallback(
+    async (
+      grantToken: string,
+      account: TesterAccountChoiceId,
+    ): Promise<{ok: boolean; error?: string; expired?: boolean}> => {
+      const trimmed = grantToken.trim();
+      if (!trimmed) {
+        return {
+          ok: false,
+          expired: true,
+          error: tr(
+            'Toegangssessie verlopen. Voer de code opnieuw in.',
+            'Access session expired. Please enter the code again.',
+          ),
+        };
+      }
+      setIsSubmittingAuth(true);
+      setNameError(null);
+      try {
+        const res = await fetch('/api/auth/tester', {
+          method: 'POST',
+          credentials: 'include',
+          headers: buildAuthHeaders(null, {'Content-Type': 'application/json'}),
+          body: JSON.stringify({grantToken: trimmed, account}),
+        });
+        const data = (await res.json().catch(() => ({}))) as Partial<AuthApiSuccess> & {
+          error?: string;
+        };
+        if (!res.ok || !data.senderId || !data.username) {
+          const msg = data.error
+            ? translateServerMessage(data.error)
+            : tr('Aanmelden mislukt. Probeer het opnieuw.', 'Sign-in failed. Please try again.');
+          return {ok: false, error: msg, expired: res.status === 401};
+        }
+        completeClientLogin(data as AuthApiSuccess);
+        return {ok: true};
+      } catch {
+        return {
+          ok: false,
+          error: tr('Verbindingsfout. Probeer het opnieuw.', 'Connection error. Please try again.'),
+        };
       } finally {
         setIsSubmittingAuth(false);
       }
@@ -5148,10 +5390,10 @@ export function useTalkChat() {
   );
 
   const isMats = !isGuest && myLower === 'mats';
-  const isModerator = !isGuest && (myLower === 'mats' || myLower === 'admin');
+  const isModerator = !isGuest && (myLower === 'mats' || myLower === 'admin' || isTester);
   const canDeleteDeletedMessages =
-    !isGuest && (myLower === 'mats' || myLower === 'loek' || myLower === 'admin');
-  const canVerifyUsers = !isGuest && (myLower === 'mats' || myLower === 'admin');
+    !isGuest && (myLower === 'mats' || myLower === 'loek' || myLower === 'admin' || isTester);
+  const canVerifyUsers = !isGuest && (myLower === 'mats' || myLower === 'admin' || isTester);
   const myAvatarUrl = myLower ? profiles[myLower] : undefined;
   const myBio = !isGuest && myLower ? (bios[myLower] ?? '') : '';
 
@@ -5190,6 +5432,8 @@ export function useTalkChat() {
     loginWithAccount,
     registerAccount,
     continueAsGuest,
+    verifyTesterCode,
+    unlockTesterAccount,
     signInWithGoogle,
     completeGoogleSignup,
     cancelGoogleSignup,
@@ -5232,6 +5476,7 @@ export function useTalkChat() {
     pendingProgress,
     onlineCount,
     isConnected,
+    isWsConnected,
     isLoading,
     errorMessage,
     clearError: useCallback(() => setErrorMessage(null), []),

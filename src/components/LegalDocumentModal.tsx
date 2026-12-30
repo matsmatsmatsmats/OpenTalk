@@ -1,10 +1,25 @@
-import {ArrowLeft, FileText, Lock, ShieldCheck, X} from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  FileText,
+  KeyRound,
+  Loader2,
+  Lock,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
-import {useEffect, useRef} from 'react';
+import {type FormEvent, useEffect, useRef, useState} from 'react';
+import type {TesterAccountChoice, TesterAccountChoiceId} from '../hooks/useTalkChat.ts';
 import {useLanguage} from '../i18n/index.tsx';
 import {TRANSITION_BACKDROP, TRANSITION_MODAL_DIALOG} from '../utils/motionPresets.ts';
+import {VerifiedBadge} from './VerifiedBadge.tsx';
 
 export type LegalDocType = 'privacy' | 'terms';
+
+const TESTER_SWITCH_THRESHOLD = 10;
 
 interface LegalDocumentViewProps {
   open: boolean;
@@ -12,6 +27,16 @@ interface LegalDocumentViewProps {
   standalone?: boolean;
   onChangeDocType: (type: LegalDocType) => void;
   onClose: () => void;
+  onVerifyTesterCode?: (code: string) => Promise<{
+    ok: boolean;
+    error?: string;
+    grantToken?: string;
+    accounts?: TesterAccountChoice[];
+  }>;
+  onSelectTesterAccount?: (
+    grantToken: string,
+    account: TesterAccountChoiceId,
+  ) => Promise<{ok: boolean; error?: string; expired?: boolean}>;
 }
 
 export function LegalDocumentModal({
@@ -20,29 +45,165 @@ export function LegalDocumentModal({
   standalone = false,
   onChangeDocType,
   onClose,
+  onVerifyTesterCode,
+  onSelectTesterAccount,
 }: LegalDocumentViewProps) {
   const {t, lang} = useLanguage();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const switchCountRef = useRef<number>(0);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+  const [codePromptOpen, setCodePromptOpen] = useState(false);
+  const [codeValue, setCodeValue] = useState('');
+  const [showCode, setShowCode] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [isSubmittingCode, setIsSubmittingCode] = useState(false);
+  const [grantToken, setGrantToken] = useState<string | null>(null);
+  const [accountChoices, setAccountChoices] = useState<TesterAccountChoice[]>([]);
+  const [selectingAccountId, setSelectingAccountId] = useState<TesterAccountChoiceId | null>(null);
   const lastUpdatedLabel = lang === 'en' ? 'December 29, 2026' : '29 december 2026';
+  const isDialogBusy = isSubmittingCode || selectingAccountId !== null;
+
+  const resetCodeDialogState = () => {
+    setCodePromptOpen(false);
+    setCodeValue('');
+    setShowCode(false);
+    setCodeError(null);
+    setIsSubmittingCode(false);
+    setGrantToken(null);
+    setAccountChoices([]);
+    setSelectingAccountId(null);
+  };
 
   useEffect(() => {
-    if (open && scrollRef.current) {
+    if (!open) {
+      switchCountRef.current = 0;
+      resetCodeDialogState();
+      return;
+    }
+    if (scrollRef.current) {
       scrollRef.current.scrollTop = 0;
     }
   }, [open, docType]);
 
   useEffect(() => {
-    if (!open || standalone) {
+    if (codePromptOpen && !grantToken) {
+      const timer = window.setTimeout(() => {
+        codeInputRef.current?.focus();
+      }, 40);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [codePromptOpen, grantToken]);
+
+  useEffect(() => {
+    if (!open) {
       return;
     }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        if (codePromptOpen) {
+          if (!isDialogBusy) {
+            resetCodeDialogState();
+          }
+          return;
+        }
+        if (!standalone) {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, standalone, onClose]);
+  }, [open, standalone, codePromptOpen, isDialogBusy, onClose]);
+
+  const handleSwitchDocType = (nextType: LegalDocType) => {
+    if (nextType !== docType) {
+      const nextCount = switchCountRef.current + 1;
+      if (onVerifyTesterCode && onSelectTesterAccount && nextCount >= TESTER_SWITCH_THRESHOLD) {
+        switchCountRef.current = 0;
+        setCodeValue('');
+        setCodeError(null);
+        setShowCode(false);
+        setGrantToken(null);
+        setAccountChoices([]);
+        setSelectingAccountId(null);
+        setCodePromptOpen(true);
+      } else {
+        switchCountRef.current = nextCount;
+      }
+    }
+    onChangeDocType(nextType);
+  };
+
+  const handleCloseCodePrompt = () => {
+    if (isDialogBusy) {
+      return;
+    }
+    resetCodeDialogState();
+  };
+
+  const handleSubmitCode = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!onVerifyTesterCode || isDialogBusy) {
+      return;
+    }
+    const trimmed = codeValue.trim();
+    if (!trimmed) {
+      setCodeError(t('Vul een code in.', 'Please enter a code.'));
+      return;
+    }
+    setIsSubmittingCode(true);
+    setCodeError(null);
+    try {
+      const result = await onVerifyTesterCode(trimmed);
+      if (result.ok && result.grantToken && Array.isArray(result.accounts)) {
+        setGrantToken(result.grantToken);
+        setAccountChoices(result.accounts);
+        setCodeValue('');
+        setShowCode(false);
+        setCodeError(null);
+        switchCountRef.current = 0;
+      } else {
+        setCodeError(
+          result.error || t('Onjuiste code. Probeer het opnieuw.', 'Incorrect code. Please try again.'),
+        );
+      }
+    } catch {
+      setCodeError(t('Er ging iets mis. Probeer het opnieuw.', 'Something went wrong. Please try again.'));
+    } finally {
+      setIsSubmittingCode(false);
+    }
+  };
+
+  const handleChooseAccount = async (accountId: TesterAccountChoiceId) => {
+    if (!onSelectTesterAccount || !grantToken || isDialogBusy) {
+      return;
+    }
+    setSelectingAccountId(accountId);
+    setCodeError(null);
+    try {
+      const result = await onSelectTesterAccount(grantToken, accountId);
+      if (result.ok) {
+        resetCodeDialogState();
+        switchCountRef.current = 0;
+      } else {
+        if (result.expired) {
+          setGrantToken(null);
+          setAccountChoices([]);
+        }
+        setCodeError(
+          result.error ||
+            t('Aanmelden mislukt. Probeer het opnieuw.', 'Sign-in failed. Please try again.'),
+        );
+      }
+    } catch {
+      setCodeError(
+        t('Er ging iets mis. Probeer het opnieuw.', 'Something went wrong. Please try again.'),
+      );
+    } finally {
+      setSelectingAccountId(null);
+    }
+  };
 
   const content = (
     <div
@@ -85,7 +246,7 @@ export function LegalDocumentModal({
           <div className="flex items-center gap-1 rounded-full bg-neutral-900 border border-neutral-800 p-1">
             <button
               type="button"
-              onClick={() => onChangeDocType('privacy')}
+              onClick={() => handleSwitchDocType('privacy')}
               className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
                 docType === 'privacy'
                   ? 'bg-white text-black'
@@ -96,7 +257,7 @@ export function LegalDocumentModal({
             </button>
             <button
               type="button"
-              onClick={() => onChangeDocType('terms')}
+              onClick={() => handleSwitchDocType('terms')}
               className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
                 docType === 'terms'
                   ? 'bg-white text-black'
@@ -144,38 +305,244 @@ export function LegalDocumentModal({
     </div>
   );
 
-  if (standalone) {
-    return open ? content : null;
-  }
+  const getAccountSubtitle = (id: TesterAccountChoiceId): string => {
+    if (id === 'admin') {
+      return t('Beheerdersaccount', 'Administrator account');
+    }
+    if (id === 'mats') {
+      return t('Eigenaarsaccount', 'Owner account');
+    }
+    return t('Nieuw extra testaccount', 'New extra tester account');
+  };
 
-  return (
+  const codeDialog = (
     <AnimatePresence>
-      {open && (
+      {codePromptOpen && (
         <motion.div
+          key="tester-code-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tester-code-title"
           initial={{opacity: 0}}
           animate={{opacity: 1}}
           exit={{opacity: 0}}
           transition={TRANSITION_BACKDROP}
-          className="fixed inset-0 z-[70] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
+          className="fixed inset-0 z-[80] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) {
-              onClose();
+              handleCloseCodePrompt();
             }
           }}
         >
           <motion.div
-            initial={{opacity: 0, scale: 0.97, y: 10}}
+            initial={{opacity: 0, scale: 0.96, y: 10}}
             animate={{opacity: 1, scale: 1, y: 0}}
-            exit={{opacity: 0, scale: 0.98, y: 8}}
+            exit={{opacity: 0, scale: 0.97, y: 8}}
             transition={TRANSITION_MODAL_DIALOG}
-            className="w-full max-w-3xl flex justify-center"
+            className="w-full max-w-sm rounded-3xl bg-neutral-950 border border-neutral-800 shadow-2xl p-6 text-white"
             onClick={(e) => e.stopPropagation()}
           >
-            {content}
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-white shrink-0">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 id="tester-code-title" className="text-base font-semibold text-white">
+                    {grantToken
+                      ? t('Kies een account', 'Choose an account')
+                      : t('Toegangscode', 'Access code')}
+                  </h2>
+                  <p className="text-xs text-neutral-400">
+                    {grantToken
+                      ? t(
+                          'Selecteer met welk account je wilt doorgaan.',
+                          'Select which account you want to continue with.',
+                        )
+                      : t('Voer de code in om door te gaan.', 'Enter the code to continue.')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseCodePrompt}
+                disabled={isDialogBusy}
+                className="w-8 h-8 rounded-full bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 flex items-center justify-center text-neutral-400 hover:text-white transition-colors shrink-0 disabled:opacity-50"
+                aria-label={t('Sluiten', 'Close')}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {!grantToken ? (
+              <form onSubmit={handleSubmitCode} className="space-y-4">
+                <div className="relative">
+                  <input
+                    ref={codeInputRef}
+                    type={showCode ? 'text' : 'password'}
+                    value={codeValue}
+                    onChange={(e) => {
+                      setCodeValue(e.target.value);
+                      if (codeError) {
+                        setCodeError(null);
+                      }
+                    }}
+                    placeholder={t('Code invoeren...', 'Enter code...')}
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={isDialogBusy}
+                    className="w-full h-11 rounded-2xl bg-black border border-neutral-800 focus:border-white/60 focus:outline-none px-4 pr-11 text-sm text-white placeholder:text-neutral-600 transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCode((prev) => !prev)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-white transition-colors"
+                    aria-label={showCode ? t('Code verbergen', 'Hide code') : t('Code tonen', 'Show code')}
+                  >
+                    {showCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                {codeError && (
+                  <p className="text-xs text-red-400 px-1" role="alert">
+                    {codeError}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleCloseCodePrompt}
+                    disabled={isDialogBusy}
+                    className="px-4 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs font-medium text-neutral-300 hover:text-white transition-colors disabled:opacity-50"
+                  >
+                    {t('Annuleren', 'Cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isDialogBusy || !codeValue.trim()}
+                    className="px-5 py-2 rounded-full bg-white text-black hover:bg-neutral-200 text-xs font-semibold transition-colors disabled:opacity-40"
+                  >
+                    {isSubmittingCode
+                      ? t('Controleren...', 'Checking...')
+                      : t('Bevestigen', 'Confirm')}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  {accountChoices.map((choice) => {
+                    const isSelecting = selectingAccountId === choice.id;
+                    const initial = choice.name.trim().charAt(0).toUpperCase() || '?';
+                    return (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        onClick={() => void handleChooseAccount(choice.id)}
+                        disabled={isDialogBusy}
+                        className="w-full flex items-center justify-between gap-3 rounded-2xl bg-black hover:bg-neutral-900 border border-neutral-800 hover:border-neutral-600 px-3.5 py-3 text-left transition-colors disabled:opacity-50"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          {choice.avatarUrl ? (
+                            <img
+                              src={choice.avatarUrl}
+                              alt={choice.name}
+                              className="w-10 h-10 rounded-full object-cover border border-neutral-800 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-sm font-semibold text-white shrink-0">
+                              {initial}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="text-sm font-semibold text-white truncate">
+                                {choice.name}
+                              </span>
+                              <VerifiedBadge color={choice.badgeColor} size="xs" />
+                            </div>
+                            <p className="text-xs text-neutral-400 truncate">
+                              {getAccountSubtitle(choice.id)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-neutral-500">
+                          {isSelecting ? (
+                            <Loader2 className="w-4 h-4 animate-spin text-white" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4" />
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {codeError && (
+                  <p className="text-xs text-red-400 px-1" role="alert">
+                    {codeError}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={handleCloseCodePrompt}
+                    disabled={isDialogBusy}
+                    className="px-4 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs font-medium text-neutral-300 hover:text-white transition-colors disabled:opacity-50"
+                  >
+                    {t('Annuleren', 'Cancel')}
+                  </button>
+                </div>
+              </div>
+            )}
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
+  );
+
+  if (standalone) {
+    return open ? (
+      <>
+        {content}
+        {codeDialog}
+      </>
+    ) : null;
+  }
+
+  return (
+    <>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{opacity: 0}}
+            animate={{opacity: 1}}
+            exit={{opacity: 0}}
+            transition={TRANSITION_BACKDROP}
+            className="fixed inset-0 z-[70] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) {
+                onClose();
+              }
+            }}
+          >
+            <motion.div
+              initial={{opacity: 0, scale: 0.97, y: 10}}
+              animate={{opacity: 1, scale: 1, y: 0}}
+              exit={{opacity: 0, scale: 0.98, y: 8}}
+              transition={TRANSITION_MODAL_DIALOG}
+              className="w-full max-w-3xl flex justify-center"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {content}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {codeDialog}
+    </>
   );
 }
 

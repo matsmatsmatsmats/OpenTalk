@@ -130,6 +130,10 @@ const EXACT_SERVER_TRANSLATIONS: Record<string, string> = {
   'Ongeldig e-mailadres.': 'Invalid email address.',
   'Ongeldige herkomst van verzoek.': 'Invalid request origin.',
   'Vul een geldige naam in.': 'Please enter a valid name.',
+  'Vul een code in.': 'Please enter a code.',
+  'Onjuiste code. Probeer het opnieuw.': 'Incorrect code. Please try again.',
+  'Toegangssessie verlopen. Voer de code opnieuw in.':
+    'Access session expired. Please enter the code again.',
   'Vul een geldig e-mailadres in.': 'Please enter a valid email address.',
   'Vul de 6-cijferige verificatiecode uit je e-mail in.':
     'Enter the 6-digit verification code from your email.',
