@@ -174,6 +174,9 @@ export function ProfileSettingsModal({
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [nameFeedback, setNameFeedback] = useState<{type: 'error' | 'success'; text: string} | null>(
+    null,
+  );
   const [userSearch, setUserSearch] = useState('');
   const [selectedColorsByUser, setSelectedColorsByUser] = useState<Record<string, BadgeColor>>({});
   const [confirmDeleteUserKey, setConfirmDeleteUserKey] = useState<string | null>(null);
@@ -193,6 +196,7 @@ export function ProfileSettingsModal({
     if (!open) {
       setError(null);
       setSavedNotice(null);
+      setNameFeedback(null);
       setModerationMessage(null);
       setIsBusy(false);
       setNewPassword('');
@@ -207,6 +211,7 @@ export function ProfileSettingsModal({
     }
     setDraftName(senderName);
     setDraftBio(bio);
+    setNameFeedback(null);
     prevSenderNameRef.current = senderName;
 
     const canModOnOpen =
@@ -236,6 +241,7 @@ export function ProfileSettingsModal({
     if (open && senderName !== prevSenderNameRef.current) {
       prevSenderNameRef.current = senderName;
       setDraftName(senderName);
+      setNameFeedback({type: 'success', text: t('Naam opgeslagen.', 'Name saved.')});
       setSavedNotice(t('Naam opgeslagen.', 'Name saved.'));
     }
   }, [open, senderName, t]);
@@ -274,19 +280,26 @@ export function ProfileSettingsModal({
     }
     const cleaned = draftName.replace(/\s+/g, ' ').trim();
     if (!cleaned) {
-      setError(t('Vul een geldige naam in.', 'Please enter a valid name.'));
+      const msg = t('Vul een geldige naam in.', 'Please enter a valid name.');
+      setNameFeedback({type: 'error', text: msg});
+      setError(msg);
       return;
     }
     setError(null);
     setSavedNotice(null);
+    setNameFeedback(null);
     onClearNameError();
     setIsBusy(true);
     try {
       const result = await onChangeName(cleaned);
       if (result.ok) {
-        setSavedNotice(t('Naam opgeslagen.', 'Name saved.'));
-      } else if (result.error) {
-        setError(result.error);
+        const msg = t('Naam opgeslagen.', 'Name saved.');
+        setNameFeedback({type: 'success', text: msg});
+        setSavedNotice(msg);
+      } else {
+        const msg = result.error || t('Naam wijzigen mislukt.', 'Could not change name.');
+        setNameFeedback({type: 'error', text: msg});
+        setError(msg);
       }
     } finally {
       setIsBusy(false);
@@ -753,6 +766,7 @@ export function ProfileSettingsModal({
                         setDraftName(e.target.value);
                         if (error) setError(null);
                         if (savedNotice) setSavedNotice(null);
+                        if (nameFeedback) setNameFeedback(null);
                         if (nameError) onClearNameError();
                       }}
                       maxLength={28}
@@ -768,6 +782,17 @@ export function ProfileSettingsModal({
                       {t('Opslaan', 'Save')}
                     </button>
                   </div>
+                  {(nameFeedback || nameError) && (
+                    <p
+                      className={`mt-2 px-1 text-xs ${
+                        nameFeedback?.type === 'success' && !nameError
+                          ? 'text-neutral-300'
+                          : 'text-red-400'
+                      }`}
+                    >
+                      {nameError || nameFeedback?.text}
+                    </p>
+                  )}
                 </form>
 
                 {!isGuest && onUpdateBio && (

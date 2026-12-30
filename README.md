@@ -6,21 +6,18 @@ A modern, minimalist black-and-white real-time chat and calling web application 
 
 ## Screenshots
 
-> Replace the placeholder image paths below with your own screenshots (for example inside a `./screenshots/` folder).
-
 | View | Screenshot |
 | --- | --- |
-| **Sign-in & Guest Entry** | ![Sign-in screen](./screenshots/login.png) |
-| **Main Chat Interface** | ![Main chat view](./screenshots/chat.png) |
-| **Collapsible Conversations Sidebar** | ![Conversations sidebar](./screenshots/sidebar.png) |
-| **Emoji Picker & Message Reactions** | ![Emoji picker and reactions](./screenshots/emojis-reactions.png) |
-| **Active Video Call & Screen Sharing** | ![Active video call](./screenshots/video-call.png) |
-| **Virtual Backgrounds, Voice Effects & Soundboard** | ![Call effects and virtual backgrounds](./screenshots/call-effects.png) |
-| **Sticker Maker** | ![Sticker maker](./screenshots/sticker-maker.png) |
-| **AI Image Generator** | ![AI image generator](./screenshots/ai-image-generator.png) |
-| **File & Media Viewers** | ![File preview and media viewers](./screenshots/file-viewers.png) |
-| **Profile Settings & Language Switcher** | ![Profile settings and language switcher](./screenshots/settings.png) |
-| **Mobile View** | ![Mobile layout](./screenshots/mobile.png) |
+| **Sign-in & Guest Entry** | ![Sign-in screen](./public/assets/aistudio/Schermafbeelding_2026-12-30_021259_6a5f51c6.png) |
+| **Main Chat Interface** | ![Main chat view](./public/assets/aistudio/Schermafbeelding_2026-12-30_021351_73ed0035.png) |
+| **Collapsed Sidebar View** | ![Collapsed sidebar view](./public/assets/aistudio/Schermafbeelding_2026-12-30_021430_62b68e6f.png) |
+| **Emoji Message Reactions** | ![Emoji message reactions](./public/assets/aistudio/Schermafbeelding_2026-12-30_021601_a228ff3d.png) |
+| **Mobile View & Emoji Stickers** | ![Mobile layout and emoji stickers](./public/assets/aistudio/Schermafbeelding_2026-12-30_022820_a43c92c4.png) |
+| **Active Video Call & Screen Sharing** | ![Active video call](./public/assets/aistudio/Schermafbeelding_2026-12-30_021657_5348d634.png) |
+| **Sticker Maker** | ![Sticker maker](./public/assets/aistudio/Schermafbeelding_2026-12-30_021750_87b0dad8.png) |
+| **AI Image Generator** | ![AI image generator](./public/assets/aistudio/Schermafbeelding_2026-12-30_021852_41f61972.png) |
+| **Lightbox Media Viewer** | ![Lightbox media viewer](./public/assets/aistudio/Schermafbeelding_2026-12-30_021958_11ce15e8.png) |
+| **Profile & Account Settings** | ![Profile and account settings](./public/assets/aistudio/Schermafbeelding_2026-12-30_022032_77f29f22.png) |
 
 ---
 

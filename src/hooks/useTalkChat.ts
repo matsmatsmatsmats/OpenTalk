@@ -2423,6 +2423,7 @@ export function useTalkChat() {
               senderNameRef.current.trim().toLowerCase() === oldLower ||
               senderNameRef.current.trim().toLowerCase() === newLower
             ) {
+              senderNameRef.current = parsed.newName;
               setSenderNameState(parsed.newName);
             }
             setGuestUsers((prev) => {
@@ -2464,16 +2465,91 @@ export function useTalkChat() {
               }
               return next;
             });
-            setRawMessages((prev) =>
-              prev.map((m) =>
-                m.senderName.trim().toLowerCase() === oldLower
+            setKnownUsers((prev) =>
+              prev.map((u) =>
+                u.name.trim().toLowerCase() === oldLower
                   ? {
-                      ...m,
-                      senderName: parsed.newName,
-                      ...(parsed.isGuest !== undefined ? {senderGuest: parsed.isGuest} : {}),
+                      ...u,
+                      name: parsed.newName,
+                      ...(parsed.avatarUrl !== undefined
+                        ? {avatarUrl: parsed.avatarUrl || undefined}
+                        : {}),
+                      ...(parsed.verifiedColor !== undefined
+                        ? {verifiedColor: parsed.verifiedColor}
+                        : {}),
                     }
-                  : m,
+                  : u,
               ),
+            );
+            setChats((prev) =>
+              prev.map((c) => {
+                if (
+                  !c.participants?.includes(oldLower) &&
+                  !c.participantNames?.some((n) => n.trim().toLowerCase() === oldLower)
+                ) {
+                  return c;
+                }
+                const nextParticipants = c.participants
+                  ? Array.from(
+                      new Set(c.participants.map((p) => (p === oldLower ? newLower : p))),
+                    )
+                  : c.participants;
+                const nextNames = c.participantNames
+                  ? c.participantNames.map((n) =>
+                      n.trim().toLowerCase() === oldLower ? parsed.newName : n,
+                    )
+                  : c.participantNames;
+                let nextReadBy = c.readBy;
+                if (c.readBy && typeof c.readBy[oldLower] === 'number') {
+                  nextReadBy = {...c.readBy};
+                  const ts = nextReadBy[oldLower];
+                  delete nextReadBy[oldLower];
+                  nextReadBy[newLower] = Math.max(nextReadBy[newLower] ?? 0, ts);
+                }
+                return {
+                  ...c,
+                  participants: nextParticipants,
+                  participantNames: nextNames,
+                  readBy: nextReadBy,
+                };
+              }),
+            );
+            setRawMessages((prev) =>
+              prev.map((m) => {
+                let changed = false;
+                let nextMsg = m;
+                if (m.senderName.trim().toLowerCase() === oldLower) {
+                  nextMsg = {
+                    ...nextMsg,
+                    senderName: parsed.newName,
+                    ...(parsed.isGuest !== undefined ? {senderGuest: parsed.isGuest} : {}),
+                  };
+                  changed = true;
+                }
+                if (nextMsg.deletedBy && nextMsg.deletedBy.trim().toLowerCase() === oldLower) {
+                  nextMsg = {...nextMsg, deletedBy: parsed.newName};
+                  changed = true;
+                }
+                if (oldLower !== newLower && nextMsg.reactions) {
+                  let reactionsChanged = false;
+                  const nextReactions: Record<string, string[]> = {};
+                  for (const [emoji, users] of Object.entries(nextMsg.reactions)) {
+                    if (Array.isArray(users) && users.includes(oldLower)) {
+                      reactionsChanged = true;
+                      nextReactions[emoji] = Array.from(
+                        new Set(users.map((u) => (u === oldLower ? newLower : u))),
+                      );
+                    } else {
+                      nextReactions[emoji] = users;
+                    }
+                  }
+                  if (reactionsChanged) {
+                    nextMsg = {...nextMsg, reactions: nextReactions};
+                    changed = true;
+                  }
+                }
+                return changed ? nextMsg : m;
+              }),
             );
             break;
           }
@@ -3621,6 +3697,7 @@ export function useTalkChat() {
         const data = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
           name?: string;
+          verifiedColor?: BadgeColor | null;
           error?: string;
         };
         if (!res.ok) {
@@ -3632,6 +3709,7 @@ export function useTalkChat() {
           };
         }
         if (data.name) {
+          senderNameRef.current = data.name;
           setSenderNameState(data.name);
         }
         return {ok: true};

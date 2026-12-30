@@ -309,11 +309,31 @@ function isReservedNameLower(lower: string): boolean {
   return (
     !lower ||
     lower === 'anoniem' ||
-    lower === 'test' ||
     lower === 'niet ingelogd' ||
     isProtectedUserLower(lower) ||
     lower === 'loek'
   );
+}
+
+const OWNER_MATS_EMAIL = 'mats2013matsmats@gmail.com';
+
+function canProfileClaimName(lower: string, profile?: StoredUserProfile): boolean {
+  if (!lower || lower === 'anoniem' || lower === 'niet ingelogd') {
+    return false;
+  }
+  if (!isReservedNameLower(lower)) {
+    return true;
+  }
+  if (
+    lower === 'mats' &&
+    profile &&
+    !profile.isGuest &&
+    (profile.googleEmail?.trim().toLowerCase() === OWNER_MATS_EMAIL ||
+      profile.email?.trim().toLowerCase() === OWNER_MATS_EMAIL)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function getBuiltInBadgeColor(lower: string): BadgeColor | null {
@@ -1401,7 +1421,31 @@ function getAnyUserProfile(lower: string): StoredUserProfile | undefined {
 
 function getSessionUserProfile(session: SessionRecord): StoredUserProfile | undefined {
   const lower = session.username.trim().toLowerCase();
-  return session.isGuest ? guestProfiles.get(lower) : userProfiles[lower];
+  if (session.isGuest) {
+    const byName = guestProfiles.get(lower);
+    if (byName) {
+      return byName;
+    }
+    for (const candidate of guestProfiles.values()) {
+      if (candidate.senderId === session.senderId) {
+        session.username = candidate.name;
+        return candidate;
+      }
+    }
+    return undefined;
+  }
+  const byName = userProfiles[lower];
+  if (byName) {
+    return byName;
+  }
+  for (const candidate of Object.values(userProfiles)) {
+    if (candidate.senderId === session.senderId) {
+      session.username = candidate.name;
+      schedulePersistSessions();
+      return candidate;
+    }
+  }
+  return undefined;
 }
 
 function getGuestUsersArray(): string[] {
@@ -2558,7 +2602,7 @@ function syncUserSocketsFromProfile(profile: StoredUserProfile, oldLower?: strin
       session.username = profile.name;
     }
   }
-  schedulePersistSessions();
+  persistSessionsNow();
 }
 
 function promoteDraftChatIfNeeded(chatId: string): ChatConversation | null {
@@ -2962,30 +3006,113 @@ function renameUserProfile(
 
   let persistentMessagesChanged = false;
   for (const msg of messages) {
+    let msgModified = false;
     if (
       msg.senderName.trim().toLowerCase() === oldLower &&
       Boolean(msg.senderGuest) === isGuest
     ) {
       msg.senderName = newName;
-      if (!msg.isGuest && !msg.senderGuest) {
-        persistentMessagesChanged = true;
+      msgModified = true;
+    }
+    if (!isGuest && msg.deletedBy && msg.deletedBy.trim().toLowerCase() === oldLower) {
+      msg.deletedBy = newName;
+      msgModified = true;
+    }
+    if (msg.callEvent) {
+      if (
+        msg.callEvent.initiatorName.trim().toLowerCase() === oldLower &&
+        Boolean(msg.callEvent.initiatorGuest) === isGuest
+      ) {
+        msg.callEvent.initiatorName = newName;
+        msgModified = true;
       }
+      if (Array.isArray(msg.callEvent.participantNames)) {
+        const nextP = msg.callEvent.participantNames.map((n) =>
+          n.trim().toLowerCase() === oldLower ? newName : n,
+        );
+        if (nextP.some((v, idx) => v !== msg.callEvent!.participantNames[idx])) {
+          msg.callEvent.participantNames = Array.from(new Set(nextP));
+          msgModified = true;
+        }
+      }
+    }
+    if (oldLower !== newLower && msg.reactions) {
+      for (const [emoji, users] of Object.entries(msg.reactions)) {
+        if (Array.isArray(users) && users.includes(oldLower)) {
+          msg.reactions[emoji] = Array.from(
+            new Set(users.map((u) => (u === oldLower ? newLower : u))),
+          );
+          msgModified = true;
+        }
+      }
+    }
+    if (msgModified && !msg.isGuest && !msg.senderGuest) {
+      persistentMessagesChanged = true;
     }
   }
   if (persistentMessagesChanged) {
     persistMessagesNow();
   }
+  if (persistentChatsChanged || persistentMessagesChanged) {
+    nextSyncSeq();
+    persistSyncStateNow();
+  }
 
   if (!isGuest) {
+    let reportsChanged = false;
     for (const report of reports) {
       if (report.reporterName.trim().toLowerCase() === oldLower) {
         report.reporterName = newName;
+        reportsChanged = true;
       }
       if (report.targetName.trim().toLowerCase() === oldLower) {
         report.targetName = newName;
+        reportsChanged = true;
       }
     }
-    persistReportsNow();
+    if (reportsChanged) {
+      persistReportsNow();
+    }
+    let unblockChanged = false;
+    for (const reqItem of unblockRequests) {
+      if (reqItem.username.trim().toLowerCase() === oldLower) {
+        reqItem.username = newName;
+        unblockChanged = true;
+      }
+    }
+    if (unblockChanged) {
+      persistUnblockRequestsNow();
+    }
+  }
+
+  for (const [chatId, room] of activeCalls.entries()) {
+    let roomChanged = false;
+    if (room.startedBy.trim().toLowerCase() === oldLower) {
+      room.startedBy = newName;
+      roomChanged = true;
+    }
+    if (room.uniqueJoinerNames.has(oldName)) {
+      room.uniqueJoinerNames.delete(oldName);
+      room.uniqueJoinerNames.add(newName);
+      roomChanged = true;
+    }
+    for (const participant of room.participants.values()) {
+      if (
+        participant.senderId === profile.senderId ||
+        participant.senderName.trim().toLowerCase() === oldLower
+      ) {
+        participant.senderName = newName;
+        roomChanged = true;
+      }
+    }
+    if (roomChanged) {
+      const chat = chats.find((c) => c.id === chatId) ?? DEFAULT_PUBLIC_CHAT;
+      broadcastChatScopedEvent(chat, {
+        type: 'call:state',
+        chatId,
+        call: toPublicCallRoom(room),
+      });
+    }
   }
 
   syncUserSocketsFromProfile(profile, oldLower);
@@ -3879,19 +4006,22 @@ app.get('/api/users', requireAuth, (req: Request, res: Response) => {
 
 app.post('/api/profile/name', requireAuth, (req: Request, res: Response) => {
   const auth = (req as AuthenticatedRequest).authUser!;
+  const currentProfile = getSessionUserProfile(auth);
+  if (!currentProfile) {
+    res.status(404).json({error: 'Profiel niet gevonden.'});
+    return;
+  }
   const body = (req.body ?? {}) as Record<string, unknown>;
   const cleanName = sanitizeText(body.name, MAX_NAME_LENGTH).replace(/\s+/g, ' ');
   const newLower = cleanName.toLowerCase();
-  const oldLower = auth.username.trim().toLowerCase();
+  const oldLower = currentProfile.name.trim().toLowerCase();
 
-  if (
-    !cleanName ||
-    newLower === 'anoniem' ||
-    newLower === 'test' ||
-    newLower === 'niet ingelogd' ||
-    (newLower !== oldLower && isReservedNameLower(newLower))
-  ) {
+  if (!cleanName || newLower === 'anoniem' || newLower === 'niet ingelogd') {
     res.status(400).json({error: 'Vul een geldige naam in.'});
+    return;
+  }
+  if (newLower !== oldLower && !canProfileClaimName(newLower, currentProfile)) {
+    res.status(403).json({error: 'Deze gebruikersnaam is gereserveerd.'});
     return;
   }
   if (newLower !== oldLower && (userProfiles[newLower] || guestProfiles.has(newLower))) {
@@ -3899,7 +4029,7 @@ app.post('/api/profile/name', requireAuth, (req: Request, res: Response) => {
     return;
   }
 
-  const updated = renameUserProfile(auth.username, cleanName, Boolean(auth.isGuest));
+  const updated = renameUserProfile(currentProfile.name, cleanName, Boolean(auth.isGuest));
   if (!updated) {
     res.status(404).json({error: 'Profiel niet gevonden.'});
     return;

@@ -141,6 +141,7 @@ const EXACT_SERVER_TRANSLATIONS: Record<string, string> = {
   'Vul een uitleg in om account openzetting aan te vragen.':
     'Please provide an explanation to request account reactivation.',
   'Deze gebruikersnaam is geblokkeerd.': 'This username is blocked.',
+  'Deze gebruikersnaam is gereserveerd.': 'This username is reserved.',
   'Deze gebruikersnaam is al in gebruik.': 'This username is already taken.',
   'Deze gebruikersnaam is al in gebruik. Kies een andere naam.':
     'This username is already taken. Please choose another name.',
