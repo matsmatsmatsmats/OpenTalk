@@ -6,9 +6,13 @@ A modern, minimalist black-and-white real-time chat and calling web application 
 
 ## Demo
 
-[![Watch the Opentalk demo video (1080p with sound)](./public/assets/aistudio/opentalk-demo-poster.jpg)](https://raw.githubusercontent.com/matsmatsmatsmats/OpenTalk/main/public/assets/aistudio/opentalk-demo.mp4)
+<video src="https://cdn.jsdelivr.net/gh/matsmatsmatsmats/OpenTalk@main/public/assets/aistudio/opentalk-demo.mp4" poster="./public/assets/aistudio/opentalk-demo-poster.jpg" controls preload="metadata" width="100%">
+  <a href="https://cdn.jsdelivr.net/gh/matsmatsmatsmats/OpenTalk@main/public/assets/aistudio/opentalk-demo.mp4">
+    <img src="./public/assets/aistudio/opentalk-demo-poster.jpg" alt="Watch the Opentalk demo video (1080p with sound)" width="100%" />
+  </a>
+</video>
 
-[Watch / download `opentalk-demo.mp4` (1080p, stereo sound, 2.9 MB)](https://raw.githubusercontent.com/matsmatsmatsmats/OpenTalk/main/public/assets/aistudio/opentalk-demo.mp4)
+[Play `opentalk-demo.mp4` (1080p, stereo sound, 2.9 MB)](https://cdn.jsdelivr.net/gh/matsmatsmatsmats/OpenTalk@main/public/assets/aistudio/opentalk-demo.mp4)
 
 ---
 
