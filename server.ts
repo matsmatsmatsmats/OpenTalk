@@ -303,7 +303,7 @@ function isProfileModerator(profile?: StoredUserProfile): boolean {
     return false;
   }
   const lower = profile.name.trim().toLowerCase();
-  return isBuiltInModeratorLower(lower) || profile.isTester === true;
+  return isBuiltInModeratorLower(lower);
 }
 
 function canHardDeleteDeletedLower(lower: string): boolean {
@@ -315,7 +315,7 @@ function canProfileHardDeleteDeleted(profile?: StoredUserProfile): boolean {
     return false;
   }
   const lower = profile.name.trim().toLowerCase();
-  return canHardDeleteDeletedLower(lower) || profile.isTester === true;
+  return canHardDeleteDeletedLower(lower);
 }
 
 function isProtectedUserLower(lower: string): boolean {
@@ -3903,7 +3903,7 @@ app.post('/api/auth/tester/verify', (req: Request, res: Response) => {
       {
         id: 'tester',
         name: nextTesterName,
-        badgeColor: 'blue',
+        badgeColor: null,
         avatarUrl: null,
       },
     ],
@@ -3956,15 +3956,11 @@ app.post('/api/auth/tester', (req: Request, res: Response) => {
     profile = {
       senderId: crypto.randomUUID(),
       name: testerName,
-      verified: true,
-      badgeColor: 'blue',
       isTester: true,
       lastSeenAt: Date.now(),
     };
     userProfiles[testerName.toLowerCase()] = profile;
     persistUsersNow();
-    shouldBroadcastBadge = true;
-    badgeColor = 'blue';
   }
 
   if (shouldBroadcastBadge) {

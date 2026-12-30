@@ -31,7 +31,7 @@ A modern, minimalist black-and-white real-time chat and calling web application 
 | **Sticker Maker** | ![Sticker maker](./public/assets/aistudio/Schermafbeelding_2026-12-30_021750_87b0dad8.png) |
 | **AI Image Generator** | ![AI image generator](./public/assets/aistudio/Schermafbeelding_2026-12-30_021852_41f61972.png) |
 | **Lightbox Media Viewer** | ![Lightbox media viewer](./public/assets/aistudio/Schermafbeelding_2026-12-30_021958_11ce15e8.png) |
-| **Profile & Account Settings** | ![Profile and account settings](./public/assets/aistudio/Schermafbeelding_2026-12-30_022032_77f29f22.png) |
+| **Profile & Account Settings** | ![Profile and account settings](./public/assets/aistudio/image_180b5cb6.png) |
 
 ---
 

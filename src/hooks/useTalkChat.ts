@@ -143,7 +143,7 @@ export type TesterAccountChoiceId = 'admin' | 'mats' | 'tester';
 export interface TesterAccountChoice {
   id: TesterAccountChoiceId;
   name: string;
-  badgeColor: BadgeColor;
+  badgeColor: BadgeColor | null;
   avatarUrl?: string | null;
 }
 
@@ -580,7 +580,6 @@ export function useTalkChat() {
   const [senderId, setSenderId] = useState<string>('');
   const [senderName, setSenderNameState] = useState<string>('');
   const [isGuest, setIsGuest] = useState<boolean>(false);
-  const [isTester, setIsTester] = useState<boolean>(false);
   const [guestLimits, setGuestLimits] = useState<GuestLimitsStatus | null>(null);
   const [hasPassword, setHasPassword] = useState<boolean>(true);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -1611,7 +1610,6 @@ export function useTalkChat() {
     setSenderNameState('');
     isGuestRef.current = false;
     setIsGuest(false);
-    setIsTester(false);
     guestLimitsRef.current = null;
     setGuestLimits(null);
     setGuestUsers({});
@@ -1709,7 +1707,6 @@ export function useTalkChat() {
       const previousSenderId = senderIdRef.current;
       isGuestRef.current = guestFlag;
       setIsGuest(guestFlag);
-      setIsTester(!guestFlag && Boolean(payload.isTester));
       if (previousSenderId && previousSenderId !== payload.senderId) {
         setReports([]);
         setAdminUsers([]);
@@ -1938,7 +1935,6 @@ export function useTalkChat() {
           setSenderNameState(data.username);
           isGuestRef.current = guestFlag;
           setIsGuest(guestFlag);
-          setIsTester(!guestFlag && Boolean(data.isTester));
           const nextLimits = guestFlag ? (data.guestLimits ?? null) : null;
           guestLimitsRef.current = nextLimits;
           setGuestLimits(nextLimits);
@@ -2270,9 +2266,6 @@ export function useTalkChat() {
             setSenderNameState(parsed.senderName);
             isGuestRef.current = guestFlag;
             setIsGuest(guestFlag);
-            if (typeof parsed.isTester === 'boolean' || guestFlag) {
-              setIsTester(!guestFlag && Boolean(parsed.isTester));
-            }
             if (guestFlag && parsed.guestLimits) {
               guestLimitsRef.current = parsed.guestLimits;
               setGuestLimits(parsed.guestLimits);
@@ -5390,10 +5383,10 @@ export function useTalkChat() {
   );
 
   const isMats = !isGuest && myLower === 'mats';
-  const isModerator = !isGuest && (myLower === 'mats' || myLower === 'admin' || isTester);
+  const isModerator = !isGuest && (myLower === 'mats' || myLower === 'admin');
   const canDeleteDeletedMessages =
-    !isGuest && (myLower === 'mats' || myLower === 'loek' || myLower === 'admin' || isTester);
-  const canVerifyUsers = !isGuest && (myLower === 'mats' || myLower === 'admin' || isTester);
+    !isGuest && (myLower === 'mats' || myLower === 'loek' || myLower === 'admin');
+  const canVerifyUsers = !isGuest && (myLower === 'mats' || myLower === 'admin');
   const myAvatarUrl = myLower ? profiles[myLower] : undefined;
   const myBio = !isGuest && myLower ? (bios[myLower] ?? '') : '';
 

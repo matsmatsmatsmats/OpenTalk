@@ -312,7 +312,7 @@ export function LegalDocumentModal({
     if (id === 'mats') {
       return t('Eigenaarsaccount', 'Owner account');
     }
-    return t('Nieuw extra testaccount', 'New extra tester account');
+    return t('Nieuw normaal testaccount', 'New standard tester account');
   };
 
   const codeDialog = (
@@ -460,7 +460,9 @@ export function LegalDocumentModal({
                               <span className="text-sm font-semibold text-white truncate">
                                 {choice.name}
                               </span>
-                              <VerifiedBadge color={choice.badgeColor} size="xs" />
+                              {choice.badgeColor && (
+                                <VerifiedBadge color={choice.badgeColor} size="xs" />
+                              )}
                             </div>
                             <p className="text-xs text-neutral-400 truncate">
                               {getAccountSubtitle(choice.id)}
