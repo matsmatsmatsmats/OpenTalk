@@ -187,3 +187,5 @@ The server stores account data, chat messages, moderation records, and uploaded 
 ## License
 
 This repository is private and intended for personal/self-hosted use unless you add an open-source license of your choice.
+
+*this repository was made with the help of AI.
