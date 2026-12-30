@@ -4,6 +4,16 @@ A modern, minimalist black-and-white real-time chat and calling web application 
 
 ---
 
+## Demo Video
+
+<video src="./public/assets/aistudio/lv_0_20261230132248_250c7a5a.mp4" controls playsinline width="100%">
+  Your browser does not support embedded video playback.
+</video>
+
+[Watch the Opentalk demo video](./public/assets/aistudio/lv_0_20261230132248_250c7a5a.mp4)
+
+---
+
 ## Screenshots
 
 | View | Screenshot |
