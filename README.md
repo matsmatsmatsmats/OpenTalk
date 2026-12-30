@@ -1,5 +1,7 @@
 # Opentalk
 
+**[Live Website — opentalk.ai.studio](https://opentalk.ai.studio)**
+
 A modern, minimalist black-and-white real-time chat and calling web application for both registered users and guests. Opentalk combines a public group chat, 1-on-1 direct messages, custom group chats, WebRTC voice and video calls with screen sharing, voice notes, custom stickers, AI image generation, emoji reactions, and rich file previews — with automatic region-based English and Dutch language support.
 
 ---
